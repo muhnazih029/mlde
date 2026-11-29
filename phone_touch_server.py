@@ -186,12 +186,12 @@ function renderShopModal() {
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
   cats.forEach((c, idx) => {
-    addGuideEl("", c, 0.145, 0.22 + idx * 0.105, 34, 34, "btn-shop-slot");
+    addGuideEl("", c, 0.145, 0.15 + idx * 0.095, 34, 34, "btn-shop-slot");
   });
 
-  for (let r = 0; r < 3; r++) {
+  for (let r = 0; r < 2; r++) {
     for (let col = 0; col < 4; col++) {
-      addGuideEl("", "•", 0.27 + col * 0.115, 0.27 + r * 0.18, 42, 42, "btn-shop-slot");
+      addGuideEl("", "•", 0.27 + col * 0.115, 0.24 + r * 0.18, 42, 42, "btn-shop-slot");
     }
   }
 

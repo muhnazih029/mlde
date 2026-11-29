@@ -180,7 +180,7 @@ class MapperTUI:
         self._client = client
         self.phone_urls = urls
         self.mode = "PHONE"
-        server = PhoneTouchServer(touch, self.profile, port=phone_port)
+        server = PhoneTouchServer(touch, self.profile, port=phone_port, config_path=self.config_path)
 
         def _run_phone() -> None:
             async def _runner() -> None:

@@ -10,8 +10,10 @@ import logging
 import socket
 import struct
 import subprocess
+from pathlib import Path
 from typing import Any
 
+from config import DEFAULT_CONFIG_PATH, save_profile
 from scrcpy_client import TouchMux, find_adb
 
 logger = logging.getLogger(__name__)
@@ -36,39 +38,65 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
     align-items: center; justify-content: center; position: relative;
   }
   #pad {
-    position: relative; background: #040404;
-    border: 1px solid #222; touch-action: none;
+    position: relative; background: #030303;
+    border: 1px solid #1f1f1f; touch-action: none;
   }
   .btn-guide {
     position: absolute; transform: translate(-50%, -50%);
-    border: 1px solid rgba(255,255,255,0.18); border-radius: 50%;
-    color: rgba(255,255,255,0.38); font-size: 10px;
+    border: 1px solid rgba(255,255,255,0.20); border-radius: 50%;
+    color: rgba(255,255,255,0.42); font-size: 10px;
     display: flex; align-items: center; justify-content: center;
-    pointer-events: none; text-align: center;
+    pointer-events: none; text-align: center; line-height: 1.1;
+  }
+  .btn-move {
+    border: 1px dashed rgba(74,222,128,0.32);
+    background: rgba(34,197,94,0.03);
+    color: rgba(134,239,172,0.50);
   }
   .btn-cancel {
-    border: 2px dashed rgba(248,113,113,0.55);
-    background: rgba(239,68,68,0.08);
-    color: rgba(252,165,165,0.75);
-    font-weight: 600;
+    border: 2px dashed rgba(248,113,113,0.65);
+    background: rgba(239,68,68,0.10);
+    color: rgba(254,202,202,0.85);
+    font-weight: 700;
   }
   .btn-map {
     border-radius: 8px;
-    border: 1px dashed rgba(96,165,250,0.4);
-    background: rgba(59,130,246,0.05);
-    color: rgba(147,197,253,0.55);
+    border: 1px dashed rgba(96,165,250,0.45);
+    background: rgba(59,130,246,0.06);
+    color: rgba(147,197,253,0.60);
   }
-  .btn-small { font-size: 9px; border-color: rgba(255,255,255,0.12); color: rgba(255,255,255,0.28); }
+  .btn-rect {
+    border-radius: 6px;
+    border: 1px solid rgba(255,255,255,0.20);
+    background: rgba(255,255,255,0.03);
+  }
+  .btn-modal-buy {
+    border-radius: 8px;
+    border: 2px solid rgba(250,204,21,0.65);
+    background: rgba(234,179,8,0.10);
+    color: rgba(254,240,138,0.9);
+    font-weight: 700;
+  }
+  .btn-modal-close {
+    border-radius: 8px;
+    border: 2px solid rgba(248,113,113,0.75);
+    background: rgba(239,68,68,0.14);
+    color: rgba(254,202,202,0.95);
+    font-weight: 700;
+  }
+  .btn-small { font-size: 9px; border-color: rgba(255,255,255,0.14); color: rgba(255,255,255,0.32); }
+  .editable { pointer-events: auto !important; border-color: rgba(56,189,248,0.85) !important; }
   #bar {
-    position: fixed; top: 6px; left: 50%; transform: translateX(-50%);
-    z-index: 20; display: flex; gap: 8px; align-items: center;
-    background: rgba(20,20,20,0.85); border: 1px solid #333;
-    border-radius: 999px; padding: 4px 10px; font-size: 11px;
+    position: fixed; top: 5px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; gap: 6px; align-items: center;
+    background: rgba(18,18,18,0.86); border: 1px solid #333;
+    border-radius: 999px; padding: 3px 9px; font-size: 11px;
   }
   #bar button {
     background: #1f2937; color: #e5e7eb; border: 1px solid #374151;
-    border-radius: 999px; padding: 3px 9px; font-size: 11px;
+    border-radius: 999px; padding: 2px 8px; font-size: 11px;
   }
+  #bar button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
   .ok { color: #4ade80; }
   .bad { color: #f87171; }
 </style>
@@ -78,6 +106,8 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   <span id="status" class="bad">Connecting...</span>
   <button id="fsBtn" type="button">Fullscreen</button>
   <button id="guideBtn" type="button">Guides</button>
+  <button id="modalBtn" type="button" style="display:none">Tutup Modal</button>
+  <button id="editBtn" type="button">Geser</button>
 </div>
 <div id="wrap"><div id="pad"></div></div>
 <script>
@@ -86,7 +116,12 @@ const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
 const fsBtn = document.getElementById("fsBtn");
 const guideBtn = document.getElementById("guideBtn");
+const modalBtn = document.getElementById("modalBtn");
+const editBtn = document.getElementById("editBtn");
+
 let showGuides = true;
+let editMode = false;
+let activeModal = null; // null | "shop" | "settings" | "scoreboard"
 
 function layoutPad() {
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -97,50 +132,97 @@ function layoutPad() {
   pad.style.height = ph + "px";
 }
 
+function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
+  const el = document.createElement("div");
+  el.className = "btn-guide" + (extraCls ? " " + extraCls : "") + (editMode ? " editable" : "");
+  el.dataset.hudKey = key;
+  el.style.left = (nx * 100) + "%";
+  el.style.top = (ny * 100) + "%";
+  el.style.width = unitPx ? (w + "px") : w;
+  el.style.height = unitPx ? (h + "px") : h;
+  el.innerHTML = txt;
+  if (editMode && key) {
+    el.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false });
+    el.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      const r = pad.getBoundingClientRect();
+      const px = Math.max(0, Math.min(1, (t.clientX - r.left) / Math.max(1, r.width)));
+      const py = Math.max(0, Math.min(1, (t.clientY - r.top) / Math.max(1, r.height)));
+      CFG.hud[key] = [Number(px.toFixed(4)), Number(py.toFixed(4))];
+      el.style.left = (px * 100) + "%";
+      el.style.top = (py * 100) + "%";
+    }, { passive: false });
+    el.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (ws && ws.readyState === WebSocket.OPEN && CFG.hud[key]) {
+        ws.send("save," + key + "," + CFG.hud[key][0] + "," + CFG.hud[key][1]);
+      }
+    }, { passive: false });
+  }
+  pad.appendChild(el);
+}
+
 function renderGuides() {
   pad.innerHTML = "";
+  modalBtn.style.display = activeModal ? "inline-block" : "none";
   if (!showGuides) return;
+
+  if (activeModal === "shop") {
+    const closePos = CFG.hud.shop_close || [0.915, 0.085];
+    const buyPos = CFG.hud.shop_buy || [0.815, 0.875];
+    addGuideEl("", "SHOP KATEGORI<br>(Rec / Atk / Mag / Def)", 0.14, 0.52, "15%", "68%", "btn-rect", false);
+    addGuideEl("", "GRID ITEM SHOP<br>(Tap item di tengah)", 0.48, 0.50, "46%", "68%", "btn-rect", false);
+    addGuideEl("shop_buy", "BUY / PRIO", buyPos[0], buyPos[1], 110, 44, "btn-modal-buy");
+    addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
+    return;
+  }
+
+  if (activeModal === "settings" || activeModal === "scoreboard") {
+    const closePos = CFG.hud.shop_close || [0.915, 0.085];
+    const title = activeModal === "settings" ? "MODE PENGATURAN" : "MODE SCOREBOARD";
+    addGuideEl("", title + "<br>(Tap area di layar / X untuk tutup)", 0.50, 0.50, "62%", "64%", "btn-rect", false);
+    addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
+    return;
+  }
+
   const labels = {
-    joystick_center: ["MOVE", 84, 84, ""],
-    basic_attack: ["ATK", 64, 64, ""],
-    minion_attack: ["MIN", 44, 44, ""],
-    turret_attack: ["TUR", 44, 44, ""],
-    skill1: ["S1", 52, 52, ""],
-    skill2: ["S2", 52, 52, ""],
-    skill3: ["S3", 52, 52, ""],
-    spell: ["SPL", 44, 44, ""],
-    cancel_cast: ["BATAL", 66, 66, "btn-cancel"],
-    recall: ["RCL", 36, 36, ""],
-    regen: ["REG", 36, 36, ""],
-    upgrade1: ["+1", 28, 28, "btn-small"],
-    upgrade2: ["+2", 28, 28, "btn-small"],
-    upgrade3: ["+3", 28, 28, "btn-small"],
-    shop: ["SHOP", 34, 34, ""],
-    scoreboard: ["TAB", 34, 34, ""],
-    settings: ["SET", 34, 34, ""],
+    joystick_center: ["MOVE<br><span style='font-size:8px'>(bebas kiri)</span>", 144, 144, "btn-move"],
+    basic_attack: ["ATK", 72, 72, ""],
+    minion_attack: ["MIN", 48, 48, ""],
+    turret_attack: ["TUR", 48, 48, ""],
+    skill1: ["S1", 56, 56, ""],
+    skill2: ["S2", 56, 56, ""],
+    skill3: ["S3", 56, 56, ""],
+    spell: ["SPL", 46, 46, ""],
+    cancel_cast: ["BATAL", 70, 70, "btn-cancel"],
+    recall: ["RCL", 40, 40, ""],
+    regen: ["REG", 40, 40, ""],
+    upgrade1: ["+1", 30, 30, "btn-small"],
+    upgrade2: ["+2", 30, 30, "btn-small"],
+    upgrade3: ["+3", 30, 30, "btn-small"],
+    shop: ["SHOP", 40, 40, ""],
+    quick_buy1: ["QB1", 36, 36, "btn-rect btn-small"],
+    quick_buy2: ["QB2", 36, 36, "btn-rect btn-small"],
+    scoreboard: ["TAB", 38, 38, ""],
+    settings: ["SET", 38, 38, ""],
+    ping_attack: ["ATK!", 34, 34, "btn-small"],
+    ping_retreat: ["RET!", 34, 34, "btn-small"],
+    ping_gather: ["GTH!", 34, 34, "btn-small"],
   };
   for (const [k, pair] of Object.entries(CFG.hud)) {
     if (k === "minimap") {
-      const el = document.createElement("div");
-      el.className = "btn-guide btn-map";
-      el.style.left = (pair[0] * 100) + "%";
-      el.style.top = (pair[1] * 100) + "%";
-      el.style.width = "17%";
-      el.style.height = "28%";
-      el.textContent = "MAP";
-      pad.appendChild(el);
+      addGuideEl(k, "MAP", pair[0], pair[1], "17%", "28%", "btn-map", false);
       continue;
     }
     if (!labels[k]) continue;
     const [txt, w, h, extra] = labels[k];
-    const el = document.createElement("div");
-    el.className = "btn-guide" + (extra ? " " + extra : "");
-    el.style.left = (pair[0] * 100) + "%";
-    el.style.top = (pair[1] * 100) + "%";
-    el.style.width = w + "px";
-    el.style.height = h + "px";
-    el.textContent = txt;
-    pad.appendChild(el);
+    addGuideEl(k, txt, pair[0], pair[1], w, h, extra, true);
   }
 }
 
@@ -151,6 +233,20 @@ window.addEventListener("resize", layoutPad);
 guideBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   showGuides = !showGuides;
+  renderGuides();
+});
+
+modalBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  activeModal = null;
+  renderGuides();
+});
+
+editBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  editMode = !editMode;
+  editBtn.classList.toggle("active", editMode);
+  editBtn.textContent = editMode ? "Selesai" : "Geser";
   renderGuides();
 });
 
@@ -189,11 +285,32 @@ function freeSlot(id) {
   return s;
 }
 
-function toDeviceCoords(clientX, clientY) {
+function toNormAndDeviceCoords(clientX, clientY) {
   const r = pad.getBoundingClientRect();
   const nx = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
   const ny = Math.max(0, Math.min(1, (clientY - r.top) / Math.max(1, r.height)));
-  return [Math.round(nx * (CFG.width - 1)), Math.round(ny * (CFG.height - 1))];
+  return [nx, ny, Math.round(nx * (CFG.width - 1)), Math.round(ny * (CFG.height - 1))];
+}
+
+function hitNorm(nx, ny, key, radiusNorm) {
+  const p = CFG.hud[key];
+  if (!p) return false;
+  return Math.hypot(nx - p[0], ny - p[1]) <= radiusNorm;
+}
+
+function maybeSwitchModal(nx, ny) {
+  if (editMode) return;
+  if (activeModal === null) {
+    if (hitNorm(nx, ny, "shop", 0.045)) { activeModal = "shop"; renderGuides(); }
+    else if (hitNorm(nx, ny, "settings", 0.045)) { activeModal = "settings"; renderGuides(); }
+    else if (hitNorm(nx, ny, "scoreboard", 0.045)) { activeModal = "scoreboard"; renderGuides(); }
+  } else {
+    const closePos = CFG.hud.shop_close || [0.915, 0.085];
+    if (Math.hypot(nx - closePos[0], ny - closePos[1]) <= 0.065) {
+      activeModal = null;
+      renderGuides();
+    }
+  }
 }
 
 function sendEvent(kind, slot, x, y) {
@@ -219,30 +336,34 @@ function connectWS() {
 connectWS();
 
 pad.addEventListener("touchstart", (e) => {
+  if (editMode) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
     const slot = allocSlot(t.identifier);
-    const [x, y] = toDeviceCoords(t.clientX, t.clientY);
+    const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     sendEvent("d", slot, x, y);
+    maybeSwitchModal(nx, ny);
   }
 }, { passive: false });
 
 pad.addEventListener("touchmove", (e) => {
+  if (editMode) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
     const slot = slots.get(t.identifier);
     if (slot === undefined) continue;
-    const [x, y] = toDeviceCoords(t.clientX, t.clientY);
+    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     sendEvent("m", slot, x, y);
   }
 }, { passive: false });
 
 function handleEnd(e) {
+  if (editMode) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
     const slot = freeSlot(t.identifier);
     if (slot === null) continue;
-    const [x, y] = toDeviceCoords(t.clientX, t.clientY);
+    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     sendEvent("u", slot, x, y);
   }
 }
@@ -309,6 +430,21 @@ def parse_touch_command(msg: str) -> tuple[str, int, int, int] | None:
     return kind, slot, x, y
 
 
+def parse_save_hud_command(msg: str) -> tuple[str, float, float] | None:
+    parts = msg.strip().split(",")
+    if len(parts) != 4 or parts[0] != "save":
+        return None
+    key = parts[1].strip()
+    if not key:
+        return None
+    try:
+        nx = max(0.0, min(1.0, float(parts[2])))
+        ny = max(0.0, min(1.0, float(parts[3])))
+    except ValueError:
+        return None
+    return key, round(nx, 4), round(ny, 4)
+
+
 def setup_phone_adb_reverse(port: int, waydroid_serial: str) -> list[str]:
     """Attach `adb reverse` on any non-Waydroid USB phone device if present."""
     adb = find_adb()
@@ -344,11 +480,19 @@ def get_local_ipv4s() -> list[str]:
 class PhoneTouchServer:
     """Async HTTP + WebSocket server forwarding phone browser multi-touch to TouchMux."""
 
-    def __init__(self, touch: TouchMux, profile: dict[str, Any], host: str = "0.0.0.0", port: int = 8765) -> None:
+    def __init__(
+        self,
+        touch: TouchMux,
+        profile: dict[str, Any],
+        host: str = "0.0.0.0",
+        port: int = 8765,
+        config_path: Path = DEFAULT_CONFIG_PATH,
+    ) -> None:
         self.touch = touch
         self.profile = profile
         self.host = host
         self.port = port
+        self.config_path = config_path
         self._server: asyncio.AbstractServer | None = None
 
     def render_html(self) -> bytes:
@@ -422,16 +566,22 @@ class PhoneTouchServer:
                     await writer.drain()
                     continue
                 if opcode == 0x1:  # text
-                    cmd = parse_touch_command(payload.decode("utf-8", errors="replace"))
-                    if cmd is None:
+                    text = payload.decode("utf-8", errors="replace")
+                    cmd = parse_touch_command(text)
+                    if cmd is not None:
+                        kind, slot, x, y = cmd
+                        if kind == "d":
+                            self.touch.down(slot, x, y)
+                        elif kind == "m":
+                            self.touch.move(slot, x, y)
+                        elif kind == "u":
+                            self.touch.up(slot, x, y)
                         continue
-                    kind, slot, x, y = cmd
-                    if kind == "d":
-                        self.touch.down(slot, x, y)
-                    elif kind == "m":
-                        self.touch.move(slot, x, y)
-                    elif kind == "u":
-                        self.touch.up(slot, x, y)
+                    save_cmd = parse_save_hud_command(text)
+                    if save_cmd is not None:
+                        key, nx, ny = save_cmd
+                        self.profile["hud"][key] = [nx, ny]
+                        save_profile(self.profile, self.config_path)
         except Exception as exc:
             logger.debug("Phone WS closed: %s", exc)
         finally:

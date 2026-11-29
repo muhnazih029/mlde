@@ -35,11 +35,14 @@ CALIBRATION_STEPS = [
     ("upgrade2", "Upgrade Skill 2 (+)"),
     ("upgrade3", "Upgrade Skill 3 (+)"),
     ("shop", "Shop"),
+    ("quick_buy1", "Quick Buy Item 1 (kiri)"),
+    ("quick_buy2", "Quick Buy Item 2 (kiri)"),
     ("scoreboard", "Scoreboard (kanan atas)"),
     ("settings", "Tombol Pengaturan (ikon gear kanan atas)"),
     ("minimap", "Tengah Kotak Minimap (kiri atas)"),
-    ("ping_attack", "Ping Attack"),
-    ("ping_retreat", "Ping Retreat"),
+    ("ping_attack", "Ping Attack (kanan)"),
+    ("ping_retreat", "Ping Retreat (kanan)"),
+    ("ping_gather", "Ping Gather / Kumpul (kanan)"),
 ]
 
 

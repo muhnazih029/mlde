@@ -61,6 +61,7 @@ def _run_phone_mode(
     waydroid_serial: str,
     port: int,
     client: ScrcpyTouchClient | StdoutSink,
+    config_path: Path = DEFAULT_CONFIG_PATH,
 ) -> int:
     import asyncio
 
@@ -79,7 +80,7 @@ def _run_phone_mode(
             print(f"  http://{iface_ip}:{port}  ({item})")
     print("Tekan tombol 'Fullscreen' di HP agar layar hitam penuh & landscape. Ctrl+C untuk berhenti.")
 
-    server = PhoneTouchServer(touch, profile, port=port)
+    server = PhoneTouchServer(touch, profile, port=port, config_path=config_path)
 
     async def _runner() -> None:
         loop = asyncio.get_running_loop()
@@ -200,7 +201,7 @@ def main() -> int:
 
     touch = TouchMux(client)
     if args.phone:
-        return _run_phone_mode(touch, profile, serial, args.phone_port, client)
+        return _run_phone_mode(touch, profile, serial, args.phone_port, client, args.config)
 
     mapper = MobaMapper(touch, profile)
     loop = EvdevInputLoop(

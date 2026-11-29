@@ -1,0 +1,3 @@
+# Linux Python dependencies (install via distro package manager or venv)
+evdev>=1.6.0
+PyGObject>=3.46.0

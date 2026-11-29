@@ -1,10 +1,9 @@
-"""Lightweight curses TUI dashboard, live status monitor, and launcher."""
+"""Polished curses TUI dashboard, live status monitor, and launcher."""
 
 from __future__ import annotations
 
 import asyncio
 import curses
-import signal
 import subprocess
 import sys
 import threading
@@ -27,7 +26,7 @@ def format_binding_rows(profile: dict[str, Any]) -> tuple[list[tuple[str, str]],
     kb = profile["keyboard"]
     mv = kb.get("move_keys", {})
     kb_rows: list[tuple[str, str]] = [
-        (kb.get("toggle_key", "KEY_F1"), "Toggle Keyboard ON/OFF"),
+        (kb.get("toggle_key", "KEY_F1").replace("KEY_", ""), "Toggle Keyboard ON/OFF"),
         (
             f"{mv.get('up','W')}/{mv.get('left','A')}/{mv.get('down','S')}/{mv.get('right','D')}".replace("KEY_", ""),
             "Jalan (Joystick)",
@@ -39,12 +38,26 @@ def format_binding_rows(profile: dict[str, Any]) -> tuple[list[tuple[str, str]],
 
     gp = profile["gamepad"]
     gp_rows: list[tuple[str, str]] = [
-        ("Analog Kiri", "Jalan 360°"),
+        ("Analog Kiri", "Jalan 360"),
         ("Analog Kanan", "Arahkan Skill saat ditahan"),
     ]
     for btn, action in gp.get("bindings", {}).items():
         gp_rows.append((btn, action))
     return kb_rows, gp_rows
+
+
+def format_hud_rows(profile: dict[str, Any]) -> list[tuple[str, str]]:
+    """Return formatted (hud_key, coords_str) pairs for the HUD inspection tab."""
+    rows: list[tuple[str, str]] = []
+    for k, coords in profile.get("hud", {}).items():
+        if isinstance(coords, list) and len(coords) == 2:
+            rows.append((k, f"({coords[0]:.4f}, {coords[1]:.4f})"))
+    gp = profile.get("gamepad", {})
+    rows.append(("left_deadzone", str(gp.get("left_deadzone", 0.14))))
+    rows.append(("right_deadzone", str(gp.get("right_deadzone", 0.18))))
+    rows.append(("skill_aim_radius", str(gp.get("skill_aim_radius_norm", 0.14))))
+    rows.append(("joystick_radius", str(gp.get("joystick_radius_norm", 0.12))))
+    return rows
 
 
 class _LogSink:
@@ -68,11 +81,13 @@ class MapperTUI:
         self.config_path = config_path
         self.serial_override = serial
         self.profile = load_profile(config_path)
-        self.logs: deque[str] = deque(maxlen=7)
+        self.logs: deque[str] = deque(maxlen=12)
         self.mode: str = "IDLE"  # IDLE | LIVE | TEST | PHONE
         self.adb_status: str = "Standby"
         self.gamepad_status: str = "Menunggu Start..."
         self.phone_urls: list[str] = []
+        self.active_tab: int = 0  # 0 = Keymaps, 1 = HUD & Tuning
+        self.scroll_offset: int = 0
 
         self._mapper: MobaMapper | None = None
         self._loop: EvdevInputLoop | None = None
@@ -207,10 +222,27 @@ class MapperTUI:
         except curses.error:
             pass
 
+    def _draw_box(self, stdscr, y: int, x: int, height: int, width: int, title: str = "", attr: int = 0) -> None:
+        h, w = stdscr.getmaxyx()
+        if height < 3 or width < 6 or y >= h or x >= w:
+            return
+        bw = min(width, w - x - 1)
+        bh = min(height, h - y)
+        if bw < 6 or bh < 3:
+            return
+        self._safe_add(stdscr, y, x, "+" + "-" * (bw - 2) + "+", attr)
+        for row in range(1, bh - 1):
+            self._safe_add(stdscr, y + row, x, "|", attr)
+            self._safe_add(stdscr, y + row, x + bw - 1, "|", attr)
+        self._safe_add(stdscr, y + bh - 1, x, "+" + "-" * (bw - 2) + "+", attr)
+        if title and bw > len(title) + 6:
+            self._safe_add(stdscr, y, x + 2, f" {title} ", attr | curses.A_BOLD)
+
     def _run_curses(self, stdscr) -> str:
         curses.curs_set(0)
         stdscr.nodelay(True)
         stdscr.timeout(100)
+        stdscr.keypad(True)
         if curses.has_colors():
             curses.start_color()
             curses.use_default_colors()
@@ -218,69 +250,121 @@ class MapperTUI:
             curses.init_pair(2, curses.COLOR_GREEN, -1)
             curses.init_pair(3, curses.COLOR_YELLOW, -1)
             curses.init_pair(4, curses.COLOR_RED, -1)
+            curses.init_pair(5, curses.COLOR_BLACK, curses.COLOR_CYAN)
 
         while True:
             stdscr.erase()
             h, w = stdscr.getmaxyx()
-            c_title = curses.color_pair(1) | curses.A_BOLD
+            c_cyan = curses.color_pair(1) | curses.A_BOLD
             c_ok = curses.color_pair(2) | curses.A_BOLD
             c_warn = curses.color_pair(3) | curses.A_BOLD
             c_err = curses.color_pair(4) | curses.A_BOLD
+            c_badge = curses.color_pair(5) | curses.A_BOLD
 
-            self._safe_add(stdscr, 0, 1, "WAYDROID MLBB MAPPER — TUI DASHBOARD", c_title)
-            self._safe_add(stdscr, 1, 1, f"Config: {self.config_path}")
+            # Header bar
+            self._safe_add(stdscr, 0, 1, " WAYDROID MLBB MAPPER ", c_badge)
+            self._safe_add(stdscr, 0, 24, f"Profil: {self.config_path.name}", c_cyan)
+            tab1 = "[1] Keymaps" if self.active_tab != 0 else "*[1] Keymaps*"
+            tab2 = "[2] HUD & Tuning" if self.active_tab != 1 else "*[2] HUD & Tuning*"
+            tabs_str = f"{tab1}  {tab2}"
+            if w > len(tabs_str) + 42:
+                self._safe_add(stdscr, 0, w - len(tabs_str) - 2, tabs_str, c_cyan)
 
+            # Status box
+            self._draw_box(stdscr, 1, 1, 5, w - 2, "STATUS", c_cyan)
             mode_attr = c_ok if self.mode in ("LIVE", "PHONE") else (c_warn if self.mode == "TEST" else 0)
-            self._safe_add(stdscr, 2, 1, f"Mode: {self.mode:<6s} | Waydroid ADB: {self.adb_status}", mode_attr)
+            self._safe_add(stdscr, 2, 3, f"Mode     : [{self.mode}]", mode_attr)
+            self._safe_add(stdscr, 2, max(28, w // 2), f"Waydroid ADB : {self.adb_status}", c_ok if "CONNECTED" in self.adb_status else (c_err if "ERR" in self.adb_status else 0))
 
             kb_state = "ON" if (self._mapper and self._mapper.kb_enabled) else ("OFF (Chat)" if self._mapper else "Standby")
             kb_attr = c_ok if kb_state == "ON" else (c_warn if "OFF" in kb_state else 0)
-            self._safe_add(stdscr, 3, 1, f"Stick: {self.gamepad_status}", c_ok if "ERR" not in self.gamepad_status else c_err)
-            self._safe_add(stdscr, 4, 1, f"Keyboard ({self.profile['keyboard'].get('toggle_key','KEY_F1')}): {kb_state}", kb_attr)
+            toggle_lbl = self.profile["keyboard"].get("toggle_key", "KEY_F1").replace("KEY_", "")
+            self._safe_add(stdscr, 3, 3, f"Stick    : {self.gamepad_status}", c_ok if "ERR" not in self.gamepad_status else c_err)
+            self._safe_add(stdscr, 3, max(28, w // 2), f"Keyboard ({toggle_lbl}): {kb_state}", kb_attr)
 
             row = 6
             if self.mode == "PHONE" and self.phone_urls:
-                self._safe_add(stdscr, row, 1, "Buka URL di HP (USB / Tethering):", c_title)
-                row += 1
-                for u in self.phone_urls[:3]:
-                    self._safe_add(stdscr, row, 3, u, c_ok)
-                    row += 1
-                row += 1
+                box_h = min(5, 2 + len(self.phone_urls))
+                self._draw_box(stdscr, row, 1, box_h, w - 2, "URL HP (USB / TETHERING)", c_ok)
+                for idx, u in enumerate(self.phone_urls[: box_h - 2]):
+                    self._safe_add(stdscr, row + 1 + idx, 3, u, c_ok)
+                row += box_h
 
-            kb_rows, gp_rows = format_binding_rows(self.profile)
-            mid = max(36, w // 2)
-            self._safe_add(stdscr, row, 1, "[ KEYBOARD + MOUSE ]", c_title)
-            self._safe_add(stdscr, row, mid, "[ STICK (USB / BT) ]", c_title)
-            row += 1
+            log_box_h = 5 if h >= 20 else 3
+            body_h = max(5, h - row - log_box_h - 2)
 
-            max_table_rows = max(4, h - row - 10)
-            for i in range(min(max_table_rows, max(len(kb_rows), len(gp_rows)))):
-                if i < len(kb_rows):
-                    k, act = kb_rows[i]
-                    self._safe_add(stdscr, row + i, 2, f"{k:<16s} -> {act}")
-                if i < len(gp_rows):
-                    b, act = gp_rows[i]
-                    self._safe_add(stdscr, row + i, mid + 1, f"{b:<14s} -> {act}")
+            if self.active_tab == 0:
+                kb_rows, gp_rows = format_binding_rows(self.profile)
+                total_rows = max(len(kb_rows), len(gp_rows))
+                inner_h = max(1, body_h - 2)
+                max_off = max(0, total_rows - inner_h)
+                self.scroll_offset = max(0, min(self.scroll_offset, max_off))
 
-            log_y = max(row + min(max_table_rows, max(len(kb_rows), len(gp_rows))) + 1, h - 8)
-            if log_y < h - 3:
-                self._safe_add(stdscr, log_y, 1, "[ LOG ]", c_title)
-                for idx, line in enumerate(list(self.logs)[-4:]):
-                    if log_y + 1 + idx < h - 2:
-                        self._safe_add(stdscr, log_y + 1 + idx, 2, line)
+                left_w = max(24, (w - 3) // 2)
+                right_x = 1 + left_w + 1
+                right_w = max(24, w - right_x - 1)
+                self._draw_box(stdscr, row, 1, body_h, left_w, "KEYBOARD + MOUSE", c_cyan)
+                self._draw_box(stdscr, row, right_x, body_h, right_w, "STICK (USB / BT)", c_cyan)
 
-            menu = "[S] Start/Stop Live  [T] Test Input  [P] Mode HP USB  [K] Remap Keyboard  [G] Remap Stick  [C] Kalibrasi HUD  [Q] Keluar"
-            self._safe_add(stdscr, h - 1, 1, menu, c_title)
-            stdscr.refresh()
+                for i in range(inner_h):
+                    idx = self.scroll_offset + i
+                    if idx < len(kb_rows):
+                        k, act = kb_rows[idx]
+                        self._safe_add(stdscr, row + 1 + i, 3, f"[{k}]", c_warn)
+                        self._safe_add(stdscr, row + 1 + i, 20, f"-> {act}")
+                    if idx < len(gp_rows):
+                        b, act = gp_rows[idx]
+                        self._safe_add(stdscr, row + 1 + i, right_x + 2, f"[{b}]", c_warn)
+                        self._safe_add(stdscr, row + 1 + i, right_x + 17, f"-> {act}")
+            else:
+                hud_rows = format_hud_rows(self.profile)
+                inner_h = max(1, body_h - 2)
+                cols = 2 if w >= 72 else 1
+                rows_per_col = (len(hud_rows) + cols - 1) // cols
+                max_off = max(0, rows_per_col - inner_h)
+                self.scroll_offset = max(0, min(self.scroll_offset, max_off))
+                self._draw_box(stdscr, row, 1, body_h, w - 2, "KOORDINAT HUD & TUNING", c_cyan)
+                col_w = (w - 6) // cols
+                for i in range(inner_h):
+                    idx = self.scroll_offset + i
+                    for c_idx in range(cols):
+                        item_idx = idx + c_idx * rows_per_col
+                        if item_idx < len(hud_rows):
+                            hk, hv = hud_rows[item_idx]
+                            cx = 3 + c_idx * col_w
+                            self._safe_add(stdscr, row + 1 + i, cx, f"{hk:<17s}", c_warn)
+                            self._safe_add(stdscr, row + 1 + i, cx + 18, hv)
+
+            log_y = row + body_h
+            self._draw_box(stdscr, log_y, 1, log_box_h, w - 2, "LOG AKTIVITAS", c_cyan)
+            for idx, line in enumerate(list(self.logs)[-(log_box_h - 2) :]):
+                self._safe_add(stdscr, log_y + 1 + idx, 3, line)
+
+            menu = "[S] Live  [P] HP USB  [T] Test  [K] Keymap  [G] Stick  [C] HUD  [1/2] Tab  [Up/Dn] Scroll  [Q] Keluar"
+            self._safe_add(stdscr, h - 1, 1, menu, c_cyan)
+            stdscr.noutrefresh()
+            curses.doupdate()
 
             ch = stdscr.getch()
             if ch == -1:
+                continue
+            if ch == curses.KEY_UP:
+                self.scroll_offset = max(0, self.scroll_offset - 1)
+                continue
+            if ch == curses.KEY_DOWN:
+                self.scroll_offset += 1
                 continue
             key = chr(ch).lower() if 0 <= ch <= 255 else ""
             if key == "q":
                 self.stop_active_session()
                 return "quit"
-            if key == "s":
+            if key == "1":
+                self.active_tab = 0
+                self.scroll_offset = 0
+            elif key == "2":
+                self.active_tab = 1
+                self.scroll_offset = 0
+            elif key == "s":
                 if self.mode == "LIVE":
                     self.stop_active_session()
                 else:

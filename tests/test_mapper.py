@@ -41,7 +41,7 @@ from phone_touch_server import (  # noqa: E402
     parse_touch_command,
 )
 from keyboard_wizard import apply_keyboard_binding, parse_kb_selection  # noqa: E402
-from tui import format_binding_rows  # noqa: E402
+from tui import format_binding_rows, format_hud_rows  # noqa: E402
 
 
 class RecordingSink:
@@ -357,6 +357,9 @@ class TestMobaMapper(unittest.TestCase):
         kb_rows, gp_rows = format_binding_rows(self.profile)
         self.assertTrue(any("Toggle Keyboard" in act for _, act in kb_rows))
         self.assertTrue(any("Analog Kiri" in k for k, _ in gp_rows))
+        hud_rows = format_hud_rows(self.profile)
+        self.assertTrue(any(k == "joystick_center" for k, _ in hud_rows))
+        self.assertTrue(any(k == "left_deadzone" for k, _ in hud_rows))
 
 
 if __name__ == "__main__":

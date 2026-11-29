@@ -103,14 +103,12 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "shop": [0.115, 0.340],
         "shop_buy": [0.815, 0.875],
         "shop_close": [0.915, 0.085],
-        "quick_buy1": [0.105, 0.435],
-        "quick_buy2": [0.105, 0.535],
         "scoreboard": [0.855, 0.055],
         "settings": [0.875, 0.055],
         "minimap": [0.165, 0.145],
-        "ping_attack": [0.955, 0.215],
-        "ping_retreat": [0.955, 0.315],
-        "ping_gather": [0.955, 0.415],
+        "ping_attack": [0.939, 0.142],
+        "ping_retreat": [0.939, 0.220],
+        "ping_gather": [0.939, 0.298],
     },
 }
 

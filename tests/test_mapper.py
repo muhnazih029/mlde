@@ -36,6 +36,7 @@ from calibrate import filter_calibration_steps  # noqa: E402
 from phone_touch_server import (  # noqa: E402
     PhoneTouchServer,
     compute_ws_accept,
+    parse_reset_hud_command,
     parse_save_hud_command,
     parse_touch_command,
 )
@@ -336,14 +337,16 @@ class TestMobaMapper(unittest.TestCase):
         self.assertIn("BATAL", html)
         self.assertIn("MAP", html)
         self.assertIn("SET", html)
-        self.assertIn("SHOP KATEGORI", html)
+        self.assertIn("btn-shop-slot", html)
         self.assertIn("CLOSE [X]", html)
         self.assertIn("Geser", html)
+        self.assertIn("Reset", html)
         self.assertIn("minimap", html)
         self.assertIn("settings", html)
-        self.assertIn("quick_buy1", html)
+        self.assertNotIn("QB1", html)
         self.assertEqual(parse_save_hud_command("save,basic_attack,0.85,0.82"), ("basic_attack", 0.85, 0.82))
         self.assertIsNone(parse_save_hud_command("save,,0.5,0.5"))
+        self.assertEqual(parse_reset_hud_command('reset_hud,{"shop":[0.1,0.2]}'), {"shop": [0.1, 0.2]})
 
         kb_steps = parse_kb_selection("6 7 skill3")
         self.assertEqual([t for _, t, _ in kb_steps], ["skill1", "skill2", "skill3"])

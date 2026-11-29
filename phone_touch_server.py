@@ -65,10 +65,16 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
     background: rgba(59,130,246,0.06);
     color: rgba(147,197,253,0.60);
   }
-  .btn-rect {
-    border-radius: 6px;
-    border: 1px solid rgba(255,255,255,0.20);
-    background: rgba(255,255,255,0.03);
+  .btn-shop-box {
+    border-radius: 10px;
+    border: 1px dashed rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.02);
+  }
+  .btn-shop-slot {
+    border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.025);
+    color: rgba(255,255,255,0.35);
+    font-size: 9px;
   }
   .btn-modal-buy {
     border-radius: 8px;
@@ -106,22 +112,27 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   <span id="status" class="bad">Connecting...</span>
   <button id="fsBtn" type="button">Fullscreen</button>
   <button id="guideBtn" type="button">Guides</button>
-  <button id="modalBtn" type="button" style="display:none">Tutup Modal</button>
+  <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="editBtn" type="button">Geser</button>
+  <button id="resetBtn" type="button" style="display:none">Reset</button>
 </div>
 <div id="wrap"><div id="pad"></div></div>
 <script>
 const CFG = __CONFIG_JSON__;
+const INITIAL_HUD = JSON.parse(JSON.stringify(CFG.hud));
+const SHOP_BOUNDS = { xMin: 0.08, xMax: 0.92, yMin: 0.06, yMax: 0.94 };
+
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
 const fsBtn = document.getElementById("fsBtn");
 const guideBtn = document.getElementById("guideBtn");
 const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
+const resetBtn = document.getElementById("resetBtn");
 
 let showGuides = true;
 let editMode = false;
-let activeModal = null; // null | "shop" | "settings" | "scoreboard"
+let shopModalOpen = false;
 
 function layoutPad() {
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -134,7 +145,7 @@ function layoutPad() {
 
 function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
   const el = document.createElement("div");
-  el.className = "btn-guide" + (extraCls ? " " + extraCls : "") + (editMode ? " editable" : "");
+  el.className = "btn-guide" + (extraCls ? " " + extraCls : "") + (editMode && key ? " editable" : "");
   el.dataset.hudKey = key;
   el.style.left = (nx * 100) + "%";
   el.style.top = (ny * 100) + "%";
@@ -168,26 +179,34 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
   pad.appendChild(el);
 }
 
-function renderGuides() {
-  pad.innerHTML = "";
-  modalBtn.style.display = activeModal ? "inline-block" : "none";
-  if (!showGuides) return;
+function renderShopModal() {
+  const closePos = CFG.hud.shop_close || [0.915, 0.085];
+  const buyPos = CFG.hud.shop_buy || [0.815, 0.875];
+  addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
-  if (activeModal === "shop") {
-    const closePos = CFG.hud.shop_close || [0.915, 0.085];
-    const buyPos = CFG.hud.shop_buy || [0.815, 0.875];
-    addGuideEl("", "SHOP KATEGORI<br>(Rec / Atk / Mag / Def)", 0.14, 0.52, "15%", "68%", "btn-rect", false);
-    addGuideEl("", "GRID ITEM SHOP<br>(Tap item di tengah)", 0.48, 0.50, "46%", "68%", "btn-rect", false);
-    addGuideEl("shop_buy", "BUY / PRIO", buyPos[0], buyPos[1], 110, 44, "btn-modal-buy");
-    addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
-    return;
+  const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
+  cats.forEach((c, idx) => {
+    addGuideEl("", c, 0.145, 0.22 + idx * 0.105, 34, 34, "btn-shop-slot");
+  });
+
+  for (let r = 0; r < 3; r++) {
+    for (let col = 0; col < 4; col++) {
+      addGuideEl("", "•", 0.27 + col * 0.115, 0.27 + r * 0.18, 42, 42, "btn-shop-slot");
+    }
   }
 
-  if (activeModal === "settings" || activeModal === "scoreboard") {
-    const closePos = CFG.hud.shop_close || [0.915, 0.085];
-    const title = activeModal === "settings" ? "MODE PENGATURAN" : "MODE SCOREBOARD";
-    addGuideEl("", title + "<br>(Tap area di layar / X untuk tutup)", 0.50, 0.50, "62%", "64%", "btn-rect", false);
-    addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
+  addGuideEl("shop_buy", "BUY / PRIO", buyPos[0], buyPos[1], 110, 44, "btn-modal-buy");
+  addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
+}
+
+function renderGuides() {
+  pad.innerHTML = "";
+  modalBtn.style.display = shopModalOpen ? "inline-block" : "none";
+  resetBtn.style.display = editMode ? "inline-block" : "none";
+  if (!showGuides) return;
+
+  if (shopModalOpen) {
+    renderShopModal();
     return;
   }
 
@@ -206,9 +225,7 @@ function renderGuides() {
     upgrade1: ["+1", 30, 30, "btn-small"],
     upgrade2: ["+2", 30, 30, "btn-small"],
     upgrade3: ["+3", 30, 30, "btn-small"],
-    shop: ["SHOP", 40, 40, ""],
-    quick_buy1: ["QB1", 36, 36, "btn-rect btn-small"],
-    quick_buy2: ["QB2", 36, 36, "btn-rect btn-small"],
+    shop: ["SHOP", 42, 42, ""],
     scoreboard: ["TAB", 38, 38, ""],
     settings: ["SET", 38, 38, ""],
     ping_attack: ["ATK!", 34, 34, "btn-small"],
@@ -238,7 +255,7 @@ guideBtn.addEventListener("click", (e) => {
 
 modalBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  activeModal = null;
+  shopModalOpen = false;
   renderGuides();
 });
 
@@ -248,6 +265,15 @@ editBtn.addEventListener("click", (e) => {
   editBtn.classList.toggle("active", editMode);
   editBtn.textContent = editMode ? "Selesai" : "Geser";
   renderGuides();
+});
+
+resetBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  CFG.hud = JSON.parse(JSON.stringify(INITIAL_HUD));
+  renderGuides();
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send("reset_hud," + JSON.stringify(INITIAL_HUD));
+  }
 });
 
 fsBtn.addEventListener("click", async (e) => {
@@ -268,6 +294,9 @@ fsBtn.addEventListener("click", async (e) => {
 });
 
 let ws = null;
+let lastPingSent = 0;
+let lastLatencyMs = null;
+let pingTimer = null;
 const slots = new Map();
 const freeSlots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -300,16 +329,22 @@ function hitNorm(nx, ny, key, radiusNorm) {
 
 function maybeSwitchModal(nx, ny) {
   if (editMode) return;
-  if (activeModal === null) {
-    if (hitNorm(nx, ny, "shop", 0.045)) { activeModal = "shop"; renderGuides(); }
-    else if (hitNorm(nx, ny, "settings", 0.045)) { activeModal = "settings"; renderGuides(); }
-    else if (hitNorm(nx, ny, "scoreboard", 0.045)) { activeModal = "scoreboard"; renderGuides(); }
-  } else {
-    const closePos = CFG.hud.shop_close || [0.915, 0.085];
-    if (Math.hypot(nx - closePos[0], ny - closePos[1]) <= 0.065) {
-      activeModal = null;
+  if (!shopModalOpen) {
+    if (hitNorm(nx, ny, "shop", 0.048)) {
+      shopModalOpen = true;
       renderGuides();
     }
+    return;
+  }
+  const closePos = CFG.hud.shop_close || [0.915, 0.085];
+  const insideShop = (
+    nx >= SHOP_BOUNDS.xMin && nx <= SHOP_BOUNDS.xMax &&
+    ny >= SHOP_BOUNDS.yMin && ny <= SHOP_BOUNDS.yMax
+  );
+  const hitClose = Math.hypot(nx - closePos[0], ny - closePos[1]) <= 0.065;
+  if (!insideShop || hitClose) {
+    shopModalOpen = false;
+    renderGuides();
   }
 }
 
@@ -319,14 +354,34 @@ function sendEvent(kind, slot, x, y) {
   }
 }
 
+function updateStatusText() {
+  const msText = lastLatencyMs !== null ? (" · " + lastLatencyMs + "ms") : "";
+  statusEl.textContent = "USB Ready (" + CFG.width + "x" + CFG.height + ")" + msText;
+  statusEl.className = "ok";
+}
+
 function connectWS() {
   const proto = location.protocol === "https:" ? "wss://" : "ws://";
   ws = new WebSocket(proto + location.host + "/ws");
   ws.onopen = () => {
-    statusEl.textContent = "USB Ready (" + CFG.width + "x" + CFG.height + ")";
-    statusEl.className = "ok";
+    lastLatencyMs = null;
+    updateStatusText();
+    if (pingTimer) clearInterval(pingTimer);
+    pingTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        lastPingSent = performance.now();
+        ws.send("p");
+      }
+    }, 2000);
+  };
+  ws.onmessage = (ev) => {
+    if (ev.data === "p" && lastPingSent > 0) {
+      lastLatencyMs = Math.max(0, Math.round(performance.now() - lastPingSent));
+      updateStatusText();
+    }
   };
   ws.onclose = () => {
+    if (pingTimer) { clearInterval(pingTimer); pingTimer = null; }
     statusEl.textContent = "Reconnecting...";
     statusEl.className = "bad";
     slots.clear();
@@ -443,6 +498,22 @@ def parse_save_hud_command(msg: str) -> tuple[str, float, float] | None:
     except ValueError:
         return None
     return key, round(nx, 4), round(ny, 4)
+
+
+def parse_reset_hud_command(msg: str) -> dict[str, list[float]] | None:
+    if not msg.startswith("reset_hud,"):
+        return None
+    try:
+        data = json.loads(msg[len("reset_hud,"):])
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    cleaned: dict[str, list[float]] = {}
+    for k, v in data.items():
+        if isinstance(k, str) and isinstance(v, list) and len(v) == 2:
+            cleaned[k] = [round(max(0.0, min(1.0, float(v[0]))), 4), round(max(0.0, min(1.0, float(v[1]))), 4)]
+    return cleaned
 
 
 def setup_phone_adb_reverse(port: int, waydroid_serial: str) -> list[str]:
@@ -567,6 +638,10 @@ class PhoneTouchServer:
                     continue
                 if opcode == 0x1:  # text
                     text = payload.decode("utf-8", errors="replace")
+                    if text == "p":
+                        writer.write(encode_ws_text_frame("p"))
+                        await writer.drain()
+                        continue
                     cmd = parse_touch_command(text)
                     if cmd is not None:
                         kind, slot, x, y = cmd
@@ -581,6 +656,11 @@ class PhoneTouchServer:
                     if save_cmd is not None:
                         key, nx, ny = save_cmd
                         self.profile["hud"][key] = [nx, ny]
+                        save_profile(self.profile, self.config_path)
+                        continue
+                    reset_hud = parse_reset_hud_command(text)
+                    if reset_hud is not None:
+                        self.profile["hud"] = reset_hud
                         save_profile(self.profile, self.config_path)
         except Exception as exc:
             logger.debug("Phone WS closed: %s", exc)

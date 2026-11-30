@@ -201,6 +201,9 @@ function renderShopModal() {
   const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
   const buyPos = VIEW_HUD.shop_buy || [0.825, 0.895];
   const prioPos = VIEW_HUD.shop_prio || [0.835, 0.205];
+  const itemPos = VIEW_HUD.shop_item || [0.285, 0.215];
+  const sellPos = VIEW_HUD.shop_sell || [0.615, 0.895];
+  const sellSlotPos = VIEW_HUD.shop_sell_slot || [0.240, 0.880];
   addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
@@ -218,6 +221,9 @@ function renderShopModal() {
     addGuideEl("", "•", 0.238 + i * 0.050, 0.880, 32, 32, "btn-shop-slot");
   }
 
+  addGuideEl("shop_item", "ITEM", itemPos[0], itemPos[1], 54, 54, "btn-modal-buy");
+  addGuideEl("shop_sell_slot", "SLOT", sellSlotPos[0], sellSlotPos[1], 38, 38, "btn-modal-buy");
+  addGuideEl("shop_sell", "SELL", sellPos[0], sellPos[1], 92, 40, "btn-modal-buy");
   addGuideEl("shop_prio", "PRIO", prioPos[0], prioPos[1], 88, 34, "btn-modal-buy");
   addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 106, 44, "btn-modal-buy");
   addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 66, 42, "btn-modal-close");
@@ -370,28 +376,34 @@ function findAnchor(clientX, clientY) {
   const r = pad.getBoundingClientRect();
   const base = Math.max(1, r.height);
   const checks = shopModalOpen
-    ? [["shop_close", 0.08], ["shop_buy", 0.10], ["shop_prio", 0.09]]
+    ? [
+        ["shop_close", 0.08],
+        ["shop_buy", 0.10],
+        ["shop_prio", 0.09],
+        ["shop_sell", 0.09],
+        ["shop_item", 0.08],
+        ["shop_sell_slot", 0.07],
+      ]
     : [
         ["joystick_center", 0.19],
         ["basic_attack", 0.12],
-        ["skill1", 0.105],
-        ["skill2", 0.105],
-        ["skill3", 0.105],
-        ["spell", 0.085],
-        ["cancel_cast", 0.11],
-        ["minion_attack", 0.08],
-        ["turret_attack", 0.08],
-        ["recall", 0.08],
-        ["regen", 0.08],
-        ["upgrade1", 0.07],
-        ["upgrade2", 0.07],
-        ["upgrade3", 0.07],
-        ["shop", 0.08],
-        ["scoreboard", 0.08],
-        ["settings", 0.08],
-        ["ping_attack", 0.07],
-        ["ping_retreat", 0.07],
-        ["ping_gather", 0.07],
+        ["skill1", 0.082],
+        ["skill2", 0.082],
+        ["skill3", 0.082],
+        ["spell", 0.072],
+        ["minion_attack", 0.072],
+        ["turret_attack", 0.072],
+        ["recall", 0.068],
+        ["regen", 0.068],
+        ["upgrade1", 0.042],
+        ["upgrade2", 0.042],
+        ["upgrade3", 0.042],
+        ["shop", 0.07],
+        ["scoreboard", 0.07],
+        ["settings", 0.07],
+        ["ping_attack", 0.06],
+        ["ping_retreat", 0.06],
+        ["ping_gather", 0.06],
       ];
   let best = null;
   let bestDist = Infinity;

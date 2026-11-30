@@ -41,6 +41,12 @@ CALIBRATION_STEPS = [
     ("ping_attack", "Ping Attack (kanan)"),
     ("ping_retreat", "Ping Retreat (kanan)"),
     ("ping_gather", "Ping Gather / Kumpul (kanan)"),
+    ("shop_item", "Shop: Pilih Item"),
+    ("shop_buy", "Shop: Beli Item (Purchase)"),
+    ("shop_prio", "Shop: Prioritize Item"),
+    ("shop_sell_slot", "Shop: Pilih Item untuk Dijual (Slot Bawah)"),
+    ("shop_sell", "Shop: Jual Item (Sell)"),
+    ("shop_close", "Shop: Tutup Shop (X)"),
 ]
 
 

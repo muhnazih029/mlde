@@ -341,7 +341,7 @@ class TestMobaMapper(unittest.TestCase):
         self.assertIn("CLOSE [X]", html)
         self.assertIn("Geser", html)
         self.assertIn("Reset", html)
-        self.assertIn("Full HP", html)
+        self.assertIn("Nyaman", html)
         self.assertIn("minimap", html)
         self.assertIn("settings", html)
         self.assertNotIn("QB1", html)

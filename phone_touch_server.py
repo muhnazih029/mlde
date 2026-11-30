@@ -111,7 +111,7 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <div id="bar">
   <span id="status" class="bad">Connecting...</span>
   <button id="fsBtn" type="button">Fullscreen</button>
-  <button id="fitBtn" type="button" class="active">Full HP</button>
+  <button id="fitBtn" type="button" class="active">Nyaman</button>
   <button id="guideBtn" type="button">Guides</button>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="editBtn" type="button">Geser</button>
@@ -121,7 +121,7 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <script>
 const CFG = __CONFIG_JSON__;
 const INITIAL_HUD = JSON.parse(JSON.stringify(CFG.hud));
-const SHOP_BOUNDS = { xMin: 0.08, xMax: 0.92, yMin: 0.06, yMax: 0.94 };
+const SHOP_BOUNDS = { xMin: 0.06, xMax: 0.95, yMin: 0.06, yMax: 0.94 };
 
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
@@ -135,11 +135,18 @@ const resetBtn = document.getElementById("resetBtn");
 let showGuides = true;
 let editMode = false;
 let shopModalOpen = false;
-let fullPhoneMode = true;
+let padLayoutMode = "comfy"; // "comfy" (84% width) | "full" (100%) | "fit" (aspect ratio)
 
 function layoutPad() {
   const vw = window.innerWidth, vh = window.innerHeight;
-  if (fullPhoneMode) {
+  if (padLayoutMode === "comfy") {
+    const targetRatio = CFG.width / CFG.height;
+    const w = targetRatio < 1.5 ? Math.round(vw * 0.84) : vw;
+    pad.style.width = w + "px";
+    pad.style.height = vh + "px";
+    return;
+  }
+  if (padLayoutMode === "full") {
     pad.style.width = vw + "px";
     pad.style.height = vh + "px";
     return;
@@ -257,9 +264,11 @@ window.addEventListener("resize", layoutPad);
 
 fitBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  fullPhoneMode = !fullPhoneMode;
-  fitBtn.classList.toggle("active", fullPhoneMode);
-  fitBtn.textContent = fullPhoneMode ? "Full HP" : "Fit Rasio";
+  const order = ["comfy", "full", "fit"];
+  const labels = { comfy: "Nyaman", full: "Full HP", fit: "Fit Rasio" };
+  padLayoutMode = order[(order.indexOf(padLayoutMode) + 1) % order.length];
+  fitBtn.classList.toggle("active", padLayoutMode !== "fit");
+  fitBtn.textContent = labels[padLayoutMode];
   layoutPad();
 });
 

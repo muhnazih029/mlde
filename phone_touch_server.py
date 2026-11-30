@@ -388,9 +388,9 @@ function findAnchor(clientX, clientY) {
     : [
         ["joystick_center", 0.19],
         ["basic_attack", 0.092],
-        ["skill1", 0.072],
-        ["skill2", 0.072],
-        ["skill3", 0.072],
+        ["skill1", 0.085],
+        ["skill2", 0.085],
+        ["skill3", 0.085],
         ["spell", 0.068],
         ["minion_attack", 0.068],
         ["turret_attack", 0.068],
@@ -531,7 +531,7 @@ pad.addEventListener("touchstart", (e) => {
 
 function anchorTargetFromTouch(anc, clientX, clientY) {
   const r = pad.getBoundingClientRect();
-  const sens = (anc.key === "skill1" || anc.key === "skill2" || anc.key === "skill3" || anc.key === "spell") ? 0.68 : 1.0;
+  const sens = (anc.key === "skill1" || anc.key === "skill2" || anc.key === "skill3" || anc.key === "spell") ? 0.85 : 1.0;
   const scaleY = sens / Math.max(1, r.height);
   const scaleX = scaleY * (CFG.height / CFG.width);
   const dx = (clientX - anc.startX) * scaleX;
@@ -547,7 +547,7 @@ pad.addEventListener("touchmove", (e) => {
     const slot = slots.get(t.identifier);
     if (slot === undefined) continue;
     const prev = lastMoveAt.get(t.identifier) || 0;
-    if (now - prev < 12) continue;
+    if (now - prev < 8) continue;
     lastMoveAt.set(t.identifier, now);
     const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const anc = anchors.get(t.identifier);

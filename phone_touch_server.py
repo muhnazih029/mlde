@@ -255,6 +255,7 @@ function renderGuides() {
     upgrade2: ["+2", 30, 30, "btn-small"],
     upgrade3: ["+3", 30, 30, "btn-small"],
     shop: ["SHOP", 42, 42, ""],
+    quick_buy1: ["QB1", 38, 38, "btn-small"],
     scoreboard: ["TAB", 38, 38, ""],
     settings: ["SET", 38, 38, ""],
     ping_attack: ["ATK!", 34, 34, "btn-small"],
@@ -386,24 +387,25 @@ function findAnchor(clientX, clientY) {
       ]
     : [
         ["joystick_center", 0.19],
-        ["basic_attack", 0.12],
-        ["skill1", 0.082],
-        ["skill2", 0.082],
-        ["skill3", 0.082],
-        ["spell", 0.072],
-        ["minion_attack", 0.072],
-        ["turret_attack", 0.072],
-        ["recall", 0.068],
-        ["regen", 0.068],
-        ["upgrade1", 0.042],
-        ["upgrade2", 0.042],
-        ["upgrade3", 0.042],
-        ["shop", 0.07],
-        ["scoreboard", 0.07],
-        ["settings", 0.07],
-        ["ping_attack", 0.06],
-        ["ping_retreat", 0.06],
-        ["ping_gather", 0.06],
+        ["basic_attack", 0.092],
+        ["skill1", 0.072],
+        ["skill2", 0.072],
+        ["skill3", 0.072],
+        ["spell", 0.068],
+        ["minion_attack", 0.068],
+        ["turret_attack", 0.068],
+        ["recall", 0.062],
+        ["regen", 0.062],
+        ["upgrade1", 0.040],
+        ["upgrade2", 0.040],
+        ["upgrade3", 0.040],
+        ["shop", 0.068],
+        ["quick_buy1", 0.068],
+        ["scoreboard", 0.068],
+        ["settings", 0.068],
+        ["ping_attack", 0.058],
+        ["ping_retreat", 0.058],
+        ["ping_gather", 0.058],
       ];
   let best = null;
   let bestDist = Infinity;
@@ -416,10 +418,26 @@ function findAnchor(clientX, clientY) {
     const dist = Math.hypot(clientX - px, clientY - py);
     if (dist <= radFrac * base && dist < bestDist) {
       bestDist = dist;
-      best = { phonePos: p, targetPos: t };
+      best = { key: k, phonePos: p, targetPos: t };
     }
   }
-  return best;
+  if (best) return best;
+  const nx = Math.max(0, Math.min(1, (clientX - r.left) / Math.max(1, r.width)));
+  const ny = Math.max(0, Math.min(1, (clientY - r.top) / Math.max(1, r.height)));
+  if (shopModalOpen) {
+    if (nx >= SHOP_BOUNDS.xMin && nx <= SHOP_BOUNDS.xMax && ny >= SHOP_BOUNDS.yMin && ny <= SHOP_BOUNDS.yMax) {
+      const u = (nx - 0.100) / (0.895 - 0.100);
+      const v = (ny - 0.045) / (0.945 - 0.045);
+      const tx = Math.max(0, Math.min(1, 0.035 + u * (0.960 - 0.035)));
+      const ty = Math.max(0, Math.min(1, 0.195 + v * (0.916 - 0.195)));
+      return { key: "shop_area", phonePos: [nx, ny], targetPos: [tx, ty] };
+    }
+    return null;
+  }
+  if (nx > 0.48 && ny > 0.50) {
+    return { key: "camera_pan", phonePos: [nx, ny], targetPos: [0.70, 0.40] };
+  }
+  return null;
 }
 
 function hitNorm(nx, ny, key, radiusNorm) {
@@ -513,7 +531,8 @@ pad.addEventListener("touchstart", (e) => {
 
 function anchorTargetFromTouch(anc, clientX, clientY) {
   const r = pad.getBoundingClientRect();
-  const scaleY = 1.0 / Math.max(1, r.height);
+  const sens = (anc.key === "skill1" || anc.key === "skill2" || anc.key === "skill3" || anc.key === "spell") ? 0.68 : 1.0;
+  const scaleY = sens / Math.max(1, r.height);
   const scaleX = scaleY * (CFG.height / CFG.width);
   const dx = (clientX - anc.startX) * scaleX;
   const dy = (clientY - anc.startY) * scaleY;

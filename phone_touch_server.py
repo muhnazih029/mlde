@@ -333,6 +333,7 @@ let lastLatencyMs = null;
 let pingTimer = null;
 const slots = new Map();
 const anchors = new Map();
+const lastMoveAt = new Map();
 const freeSlots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function allocSlot(id) {
@@ -346,6 +347,7 @@ function freeSlot(id) {
   if (s === undefined) return null;
   slots.delete(id);
   anchors.delete(id);
+  lastMoveAt.delete(id);
   if (!freeSlots.includes(s)) freeSlots.unshift(s);
   return s;
 }
@@ -363,39 +365,49 @@ function normToPx(nx, ny) {
   return [Math.round(cnx * (CFG.width - 1)), Math.round(cny * (CFG.height - 1))];
 }
 
-function findAnchor(nx, ny) {
+function findAnchor(clientX, clientY) {
   if (!HAS_PHONE_HUD) return null;
+  const r = pad.getBoundingClientRect();
+  const base = Math.max(1, r.height);
   const checks = shopModalOpen
-    ? [["shop_close", 0.06], ["shop_buy", 0.075], ["shop_prio", 0.065]]
+    ? [["shop_close", 0.08], ["shop_buy", 0.10], ["shop_prio", 0.09]]
     : [
-        ["joystick_center", 0.13],
-        ["basic_attack", 0.08],
-        ["skill1", 0.075],
-        ["skill2", 0.085],
-        ["skill3", 0.075],
-        ["spell", 0.048],
-        ["minion_attack", 0.045],
-        ["turret_attack", 0.045],
-        ["recall", 0.045],
-        ["regen", 0.045],
-        ["upgrade1", 0.038],
-        ["upgrade2", 0.038],
-        ["upgrade3", 0.038],
-        ["shop", 0.048],
-        ["scoreboard", 0.048],
-        ["settings", 0.048],
-        ["ping_attack", 0.04],
-        ["ping_retreat", 0.04],
-        ["ping_gather", 0.04],
+        ["joystick_center", 0.19],
+        ["basic_attack", 0.12],
+        ["skill1", 0.105],
+        ["skill2", 0.115],
+        ["skill3", 0.105],
+        ["spell", 0.085],
+        ["cancel_cast", 0.11],
+        ["minion_attack", 0.08],
+        ["turret_attack", 0.08],
+        ["recall", 0.08],
+        ["regen", 0.08],
+        ["upgrade1", 0.07],
+        ["upgrade2", 0.07],
+        ["upgrade3", 0.07],
+        ["shop", 0.08],
+        ["scoreboard", 0.08],
+        ["settings", 0.08],
+        ["ping_attack", 0.07],
+        ["ping_retreat", 0.07],
+        ["ping_gather", 0.07],
       ];
-  for (const [k, rad] of checks) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const [k, radFrac] of checks) {
     const p = VIEW_HUD[k];
     const t = CFG.hud[k];
-    if (p && t && Math.hypot(nx - p[0], ny - p[1]) <= rad) {
-      return { phonePos: p, targetPos: t };
+    if (!p || !t) continue;
+    const px = r.left + p[0] * r.width;
+    const py = r.top + p[1] * r.height;
+    const dist = Math.hypot(clientX - px, clientY - py);
+    if (dist <= radFrac * base && dist < bestDist) {
+      bestDist = dist;
+      best = { phonePos: p, targetPos: t };
     }
   }
-  return null;
+  return best;
 }
 
 function hitNorm(nx, ny, key, radiusNorm) {
@@ -473,7 +485,7 @@ pad.addEventListener("touchstart", (e) => {
   for (const t of e.changedTouches) {
     const slot = allocSlot(t.identifier);
     const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
-    const anc = findAnchor(nx, ny);
+    const anc = findAnchor(t.clientX, t.clientY);
     if (anc) {
       anc.startX = t.clientX;
       anc.startY = t.clientY;
@@ -499,9 +511,13 @@ function anchorTargetFromTouch(anc, clientX, clientY) {
 pad.addEventListener("touchmove", (e) => {
   if (editMode) return;
   e.preventDefault();
+  const now = performance.now();
   for (const t of e.changedTouches) {
     const slot = slots.get(t.identifier);
     if (slot === undefined) continue;
+    const prev = lastMoveAt.get(t.identifier) || 0;
+    if (now - prev < 12) continue;
+    lastMoveAt.set(t.identifier, now);
     const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const anc = anchors.get(t.identifier);
     if (anc) {
@@ -531,6 +547,14 @@ function handleEnd(e) {
 }
 pad.addEventListener("touchend", handleEnd, { passive: false });
 pad.addEventListener("touchcancel", handleEnd, { passive: false });
+window.addEventListener("blur", () => {
+  for (const [id, slot] of Array.from(slots.entries())) {
+    slots.delete(id);
+    anchors.delete(id);
+    lastMoveAt.delete(id);
+    sendEvent("u", slot, 0, 0);
+  }
+});
 </script>
 </body>
 </html>

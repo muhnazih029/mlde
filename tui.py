@@ -12,13 +12,32 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from config import DEFAULT_CONFIG_PATH, load_profile
+from config import DEFAULT_CONFIG_DIR, DEFAULT_CONFIG_PATH, load_profile
 from input_devices import EvdevInputLoop
 from keyboard_wizard import run_keyboard_calibration
 from moba_mapper import MobaMapper
 from phone_touch_server import PhoneTouchServer, get_local_ipv4s, setup_phone_adb_reverse
-from scrcpy_client import ACTION_DOWN, ACTION_MOVE, ACTION_UP, ScrcpyTouchClient, TouchMux
+from scrcpy_client import ACTION_DOWN, ACTION_MOVE, ACTION_UP, ScrcpyTouchClient, TouchMux, find_adb
 from stick_wizard import run_stick_calibration
+
+
+def build_preset_commands(preset: str, adb_path: str = "adb", serial: str = "192.168.240.112:5555") -> tuple[Path, list[list[str]]]:
+    """Return (config_path, shell_commands) for launching MLBB in 'phone' or 'tablet' mode."""
+    if preset == "tablet":
+        cfg = DEFAULT_CONFIG_DIR / "tablet.json"
+        w_val, h_val = "864", "720"
+    else:
+        cfg = DEFAULT_CONFIG_DIR / "profile.json"
+        w_val, h_val = "", ""
+
+    cmds = [
+        [adb_path, "-s", serial, "shell", "wm", "size", "reset"],
+        ["waydroid", "prop", "set", "persist.waydroid.width", w_val],
+        ["waydroid", "prop", "set", "persist.waydroid.height", h_val],
+        ["waydroid", "session", "stop"],
+        ["waydroid", "app", "launch", "com.mobile.legends"],
+    ]
+    return cfg, cmds
 
 
 def format_binding_rows(profile: dict[str, Any]) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
@@ -213,6 +232,26 @@ class MapperTUI:
         self._worker.start()
         self.add_log("Mode HP USB aktif!")
 
+    def launch_mlbb_preset(self, preset: str) -> None:
+        self.stop_active_session()
+        serial = self.serial_override or self.profile.get("adb_serial", "192.168.240.112:5555")
+        try:
+            adb_path = find_adb()
+        except FileNotFoundError:
+            adb_path = "adb"
+        cfg_path, cmds = build_preset_commands(preset, adb_path=adb_path, serial=serial)
+        self.config_path = cfg_path
+        self.profile = load_profile(cfg_path)
+        label = "Tablet (864x720)" if preset == "tablet" else "HP Biasa (1366x614)"
+        self.add_log(f"Membuka MLBB {label}...")
+
+        def _worker() -> None:
+            for cmd in cmds:
+                subprocess.run(cmd, capture_output=True, text=True, check=False)
+            self.add_log(f"MLBB {label} siap! Tekan [P] (HP) atau [S] (Stick).")
+
+        threading.Thread(target=_worker, daemon=True).start()
+
     def _safe_add(self, stdscr, y: int, x: int, text: str, attr: int = 0) -> None:
         h, w = stdscr.getmaxyx()
         if y < 0 or y >= h or x >= w:
@@ -340,7 +379,7 @@ class MapperTUI:
             for idx, line in enumerate(list(self.logs)[-(log_box_h - 2) :]):
                 self._safe_add(stdscr, log_y + 1 + idx, 3, line)
 
-            menu = "[S] Live  [P] HP USB  [T] Test  [K] Keymap  [G] Stick  [C] HUD  [1/2] Tab  [Up/Dn] Scroll  [Q] Keluar"
+            menu = "[S] Live  [P] HP USB  [H] MLBB HP  [B] MLBB Tablet  [K] Keymap  [G] Stick  [C] HUD  [1/2] Tab  [Q] Keluar"
             self._safe_add(stdscr, h - 1, 1, menu, c_cyan)
             stdscr.noutrefresh()
             curses.doupdate()
@@ -379,6 +418,10 @@ class MapperTUI:
                     self.stop_active_session()
                 else:
                     self.start_phone()
+            elif key == "h":
+                self.launch_mlbb_preset("phone")
+            elif key == "b":
+                self.launch_mlbb_preset("tablet")
             elif key in ("k", "g", "c"):
                 self.stop_active_session()
                 return f"action:{key}"

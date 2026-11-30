@@ -41,7 +41,7 @@ from phone_touch_server import (  # noqa: E402
     parse_touch_command,
 )
 from keyboard_wizard import apply_keyboard_binding, parse_kb_selection  # noqa: E402
-from tui import format_binding_rows, format_hud_rows  # noqa: E402
+from tui import build_preset_commands, format_binding_rows, format_hud_rows  # noqa: E402
 
 
 class RecordingSink:
@@ -365,6 +365,14 @@ class TestMobaMapper(unittest.TestCase):
         hud_rows = format_hud_rows(self.profile)
         self.assertTrue(any(k == "joystick_center" for k, _ in hud_rows))
         self.assertTrue(any(k == "left_deadzone" for k, _ in hud_rows))
+
+        cfg_p, cmds_p = build_preset_commands("phone")
+        cfg_t, cmds_t = build_preset_commands("tablet")
+        self.assertEqual(cfg_p.name, "profile.json")
+        self.assertEqual(cfg_t.name, "tablet.json")
+        self.assertIn("864", cmds_t[1])
+        self.assertIn("720", cmds_t[2])
+        self.assertIn("", cmds_p[1])
 
 
 if __name__ == "__main__":

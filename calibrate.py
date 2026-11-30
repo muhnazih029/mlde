@@ -35,6 +35,7 @@ CALIBRATION_STEPS = [
     ("upgrade2", "Upgrade Skill 2 (+)"),
     ("upgrade3", "Upgrade Skill 3 (+)"),
     ("shop", "Shop"),
+    ("quick_buy1", "Quick Buy (beli item cepat di luar Shop)"),
     ("scoreboard", "Scoreboard (kanan atas)"),
     ("settings", "Tombol Pengaturan (ikon gear kanan atas)"),
     ("minimap", "Tengah Kotak Minimap (kiri atas)"),

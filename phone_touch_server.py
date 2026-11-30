@@ -111,8 +111,8 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <div id="bar">
   <span id="status" class="bad">Connecting...</span>
   <button id="fsBtn" type="button">Fullscreen</button>
-  <button id="fitBtn" type="button" class="active">Nyaman</button>
-  <button id="guideBtn" type="button">Guides</button>
+  <button id="fitBtn" type="button" class="active">Full HP</button>
+  <button id="refreshBtn" type="button">Refresh</button>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="editBtn" type="button">Geser</button>
   <button id="resetBtn" type="button" style="display:none">Reset</button>
@@ -120,22 +120,24 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <div id="wrap"><div id="pad"></div></div>
 <script>
 const CFG = __CONFIG_JSON__;
-const INITIAL_HUD = JSON.parse(JSON.stringify(CFG.hud));
-const SHOP_BOUNDS = { xMin: 0.06, xMax: 0.95, yMin: 0.06, yMax: 0.94 };
+const HAS_PHONE_HUD = Boolean(CFG.phone_hud);
+const VIEW_HUD = CFG.phone_hud ? CFG.phone_hud : CFG.hud;
+const INITIAL_VIEW_HUD = JSON.parse(JSON.stringify(VIEW_HUD));
+const SHOP_BOUNDS = { xMin: 0.09, xMax: 0.90, yMin: 0.04, yMax: 0.95 };
 
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
 const fsBtn = document.getElementById("fsBtn");
 const fitBtn = document.getElementById("fitBtn");
-const guideBtn = document.getElementById("guideBtn");
+const refreshBtn = document.getElementById("refreshBtn");
 const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
 const resetBtn = document.getElementById("resetBtn");
 
-let showGuides = true;
 let editMode = false;
 let shopModalOpen = false;
-let padLayoutMode = "comfy"; // "comfy" (84% width) | "full" (100%) | "fit" (aspect ratio)
+let padLayoutMode = HAS_PHONE_HUD ? "full" : "comfy"; // "comfy" | "full" | "fit"
+fitBtn.textContent = padLayoutMode === "full" ? "Full HP" : "Nyaman";
 
 function layoutPad() {
   const vw = window.innerWidth, vh = window.innerHeight;
@@ -179,15 +181,16 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
       const r = pad.getBoundingClientRect();
       const px = Math.max(0, Math.min(1, (t.clientX - r.left) / Math.max(1, r.width)));
       const py = Math.max(0, Math.min(1, (t.clientY - r.top) / Math.max(1, r.height)));
-      CFG.hud[key] = [Number(px.toFixed(4)), Number(py.toFixed(4))];
+      VIEW_HUD[key] = [Number(px.toFixed(4)), Number(py.toFixed(4))];
       el.style.left = (px * 100) + "%";
       el.style.top = (py * 100) + "%";
     }, { passive: false });
     el.addEventListener("touchend", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (ws && ws.readyState === WebSocket.OPEN && CFG.hud[key]) {
-        ws.send("save," + key + "," + CFG.hud[key][0] + "," + CFG.hud[key][1]);
+      if (ws && ws.readyState === WebSocket.OPEN && VIEW_HUD[key]) {
+        const prefix = HAS_PHONE_HUD ? "save_phone," : "save,";
+        ws.send(prefix + key + "," + VIEW_HUD[key][0] + "," + VIEW_HUD[key][1]);
       }
     }, { passive: false });
   }
@@ -195,30 +198,29 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
 }
 
 function renderShopModal() {
-  const closePos = CFG.hud.shop_close || [0.915, 0.085];
-  const buyPos = CFG.hud.shop_buy || [0.815, 0.875];
+  const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
+  const buyPos = VIEW_HUD.shop_buy || [0.825, 0.895];
   addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
   cats.forEach((c, idx) => {
-    addGuideEl("", c, 0.145, 0.15 + idx * 0.095, 34, 34, "btn-shop-slot");
+    addGuideEl("", c, 0.155, 0.165 + idx * 0.095, 34, 34, "btn-shop-slot");
   });
 
   for (let r = 0; r < 2; r++) {
-    for (let col = 0; col < 4; col++) {
-      addGuideEl("", "•", 0.27 + col * 0.115, 0.24 + r * 0.18, 42, 42, "btn-shop-slot");
+    for (let col = 0; col < 2; col++) {
+      addGuideEl("", "•", 0.285 + col * 0.135, 0.215 + r * 0.175, 44, 44, "btn-shop-slot");
     }
   }
 
-  addGuideEl("shop_buy", "BUY / PRIO", buyPos[0], buyPos[1], 110, 44, "btn-modal-buy");
-  addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 68, 42, "btn-modal-close");
+  addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 106, 44, "btn-modal-buy");
+  addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 66, 42, "btn-modal-close");
 }
 
 function renderGuides() {
   pad.innerHTML = "";
   modalBtn.style.display = shopModalOpen ? "inline-block" : "none";
   resetBtn.style.display = editMode ? "inline-block" : "none";
-  if (!showGuides) return;
 
   if (shopModalOpen) {
     renderShopModal();
@@ -247,9 +249,9 @@ function renderGuides() {
     ping_retreat: ["RET!", 34, 34, "btn-small"],
     ping_gather: ["GTH!", 34, 34, "btn-small"],
   };
-  for (const [k, pair] of Object.entries(CFG.hud)) {
+  for (const [k, pair] of Object.entries(VIEW_HUD)) {
     if (k === "minimap") {
-      addGuideEl(k, "MAP", pair[0], pair[1], "14.5%", "28.5%", "btn-map", false);
+      addGuideEl(k, "MAP", pair[0], pair[1], "15.5%", "36%", "btn-map", false);
       continue;
     }
     if (!labels[k]) continue;
@@ -272,10 +274,9 @@ fitBtn.addEventListener("click", (e) => {
   layoutPad();
 });
 
-guideBtn.addEventListener("click", (e) => {
+refreshBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  showGuides = !showGuides;
-  renderGuides();
+  location.reload();
 });
 
 modalBtn.addEventListener("click", (e) => {
@@ -294,10 +295,12 @@ editBtn.addEventListener("click", (e) => {
 
 resetBtn.addEventListener("click", (e) => {
   e.stopPropagation();
-  CFG.hud = JSON.parse(JSON.stringify(INITIAL_HUD));
+  const snap = JSON.parse(JSON.stringify(INITIAL_VIEW_HUD));
+  for (const k of Object.keys(snap)) VIEW_HUD[k] = snap[k];
   renderGuides();
   if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send("reset_hud," + JSON.stringify(INITIAL_HUD));
+    const prefix = HAS_PHONE_HUD ? "reset_phone_hud," : "reset_hud,";
+    ws.send(prefix + JSON.stringify(snap));
   }
 });
 
@@ -323,6 +326,7 @@ let lastPingSent = 0;
 let lastLatencyMs = null;
 let pingTimer = null;
 const slots = new Map();
+const anchors = new Map();
 const freeSlots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 function allocSlot(id) {
@@ -335,6 +339,7 @@ function freeSlot(id) {
   const s = slots.get(id);
   if (s === undefined) return null;
   slots.delete(id);
+  anchors.delete(id);
   if (!freeSlots.includes(s)) freeSlots.unshift(s);
   return s;
 }
@@ -346,8 +351,49 @@ function toNormAndDeviceCoords(clientX, clientY) {
   return [nx, ny, Math.round(nx * (CFG.width - 1)), Math.round(ny * (CFG.height - 1))];
 }
 
+function normToPx(nx, ny) {
+  const cnx = Math.max(0, Math.min(1, nx));
+  const cny = Math.max(0, Math.min(1, ny));
+  return [Math.round(cnx * (CFG.width - 1)), Math.round(cny * (CFG.height - 1))];
+}
+
+function findAnchor(nx, ny) {
+  if (!HAS_PHONE_HUD) return null;
+  const checks = shopModalOpen
+    ? [["shop_close", 0.06], ["shop_buy", 0.075]]
+    : [
+        ["joystick_center", 0.11],
+        ["basic_attack", 0.07],
+        ["skill1", 0.055],
+        ["skill2", 0.055],
+        ["skill3", 0.055],
+        ["spell", 0.048],
+        ["minion_attack", 0.045],
+        ["turret_attack", 0.045],
+        ["recall", 0.045],
+        ["regen", 0.045],
+        ["upgrade1", 0.038],
+        ["upgrade2", 0.038],
+        ["upgrade3", 0.038],
+        ["shop", 0.048],
+        ["scoreboard", 0.048],
+        ["settings", 0.048],
+        ["ping_attack", 0.04],
+        ["ping_retreat", 0.04],
+        ["ping_gather", 0.04],
+      ];
+  for (const [k, rad] of checks) {
+    const p = VIEW_HUD[k];
+    const t = CFG.hud[k];
+    if (p && t && Math.hypot(nx - p[0], ny - p[1]) <= rad) {
+      return { phonePos: p, targetPos: t };
+    }
+  }
+  return null;
+}
+
 function hitNorm(nx, ny, key, radiusNorm) {
-  const p = CFG.hud[key];
+  const p = VIEW_HUD[key];
   if (!p) return false;
   return Math.hypot(nx - p[0], ny - p[1]) <= radiusNorm;
 }
@@ -361,7 +407,7 @@ function maybeSwitchModal(nx, ny) {
     }
     return;
   }
-  const closePos = CFG.hud.shop_close || [0.915, 0.085];
+  const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
   const insideShop = (
     nx >= SHOP_BOUNDS.xMin && nx <= SHOP_BOUNDS.xMax &&
     ny >= SHOP_BOUNDS.yMin && ny <= SHOP_BOUNDS.yMax
@@ -421,7 +467,14 @@ pad.addEventListener("touchstart", (e) => {
   for (const t of e.changedTouches) {
     const slot = allocSlot(t.identifier);
     const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
-    sendEvent("d", slot, x, y);
+    const anc = findAnchor(nx, ny);
+    if (anc) {
+      anchors.set(t.identifier, anc);
+      const [tx, ty] = normToPx(anc.targetPos[0], anc.targetPos[1]);
+      sendEvent("d", slot, tx, ty);
+    } else {
+      sendEvent("d", slot, x, y);
+    }
     maybeSwitchModal(nx, ny);
   }
 }, { passive: false });
@@ -432,8 +485,16 @@ pad.addEventListener("touchmove", (e) => {
   for (const t of e.changedTouches) {
     const slot = slots.get(t.identifier);
     if (slot === undefined) continue;
-    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
-    sendEvent("m", slot, x, y);
+    const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
+    const anc = anchors.get(t.identifier);
+    if (anc) {
+      const dx = nx - anc.phonePos[0];
+      const dy = ny - anc.phonePos[1];
+      const [tx, ty] = normToPx(anc.targetPos[0] + dx, anc.targetPos[1] + dy);
+      sendEvent("m", slot, tx, ty);
+    } else {
+      sendEvent("m", slot, x, y);
+    }
   }
 }, { passive: false });
 
@@ -441,10 +502,18 @@ function handleEnd(e) {
   if (editMode) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
+    const anc = anchors.get(t.identifier);
+    const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const slot = freeSlot(t.identifier);
     if (slot === null) continue;
-    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
-    sendEvent("u", slot, x, y);
+    if (anc) {
+      const dx = nx - anc.phonePos[0];
+      const dy = ny - anc.phonePos[1];
+      const [tx, ty] = normToPx(anc.targetPos[0] + dx, anc.targetPos[1] + dy);
+      sendEvent("u", slot, tx, ty);
+    } else {
+      sendEvent("u", slot, x, y);
+    }
   }
 }
 pad.addEventListener("touchend", handleEnd, { passive: false });
@@ -510,10 +579,11 @@ def parse_touch_command(msg: str) -> tuple[str, int, int, int] | None:
     return kind, slot, x, y
 
 
-def parse_save_hud_command(msg: str) -> tuple[str, float, float] | None:
+def parse_save_hud_command(msg: str) -> tuple[str, str, float, float] | None:
     parts = msg.strip().split(",")
-    if len(parts) != 4 or parts[0] != "save":
+    if len(parts) != 4 or parts[0] not in ("save", "save_phone"):
         return None
+    section = "phone_hud" if parts[0] == "save_phone" else "hud"
     key = parts[1].strip()
     if not key:
         return None
@@ -522,14 +592,20 @@ def parse_save_hud_command(msg: str) -> tuple[str, float, float] | None:
         ny = max(0.0, min(1.0, float(parts[3])))
     except ValueError:
         return None
-    return key, round(nx, 4), round(ny, 4)
+    return section, key, round(nx, 4), round(ny, 4)
 
 
-def parse_reset_hud_command(msg: str) -> dict[str, list[float]] | None:
-    if not msg.startswith("reset_hud,"):
+def parse_reset_hud_command(msg: str) -> tuple[str, dict[str, list[float]]] | None:
+    if msg.startswith("reset_phone_hud,"):
+        section = "phone_hud"
+        raw = msg[len("reset_phone_hud,"):]
+    elif msg.startswith("reset_hud,"):
+        section = "hud"
+        raw = msg[len("reset_hud,"):]
+    else:
         return None
     try:
-        data = json.loads(msg[len("reset_hud,"):])
+        data = json.loads(raw)
     except json.JSONDecodeError:
         return None
     if not isinstance(data, dict):
@@ -538,7 +614,7 @@ def parse_reset_hud_command(msg: str) -> dict[str, list[float]] | None:
     for k, v in data.items():
         if isinstance(k, str) and isinstance(v, list) and len(v) == 2:
             cleaned[k] = [round(max(0.0, min(1.0, float(v[0]))), 4), round(max(0.0, min(1.0, float(v[1]))), 4)]
-    return cleaned
+    return section, cleaned
 
 
 def setup_phone_adb_reverse(port: int, waydroid_serial: str) -> list[str]:
@@ -592,9 +668,14 @@ class PhoneTouchServer:
         self._server: asyncio.AbstractServer | None = None
 
     def render_html(self) -> bytes:
-        cfg = json.dumps(
-            {"width": self.touch.width, "height": self.touch.height, "hud": self.profile["hud"]}
-        )
+        payload: dict[str, Any] = {
+            "width": self.touch.width,
+            "height": self.touch.height,
+            "hud": self.profile["hud"],
+        }
+        if "phone_hud" in self.profile:
+            payload["phone_hud"] = self.profile["phone_hud"]
+        cfg = json.dumps(payload)
         return PHONE_HTML_TEMPLATE.replace("__CONFIG_JSON__", cfg).encode("utf-8")
 
     async def handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -679,13 +760,14 @@ class PhoneTouchServer:
                         continue
                     save_cmd = parse_save_hud_command(text)
                     if save_cmd is not None:
-                        key, nx, ny = save_cmd
-                        self.profile["hud"][key] = [nx, ny]
+                        section, key, nx, ny = save_cmd
+                        self.profile.setdefault(section, {})[key] = [nx, ny]
                         save_profile(self.profile, self.config_path)
                         continue
-                    reset_hud = parse_reset_hud_command(text)
-                    if reset_hud is not None:
-                        self.profile["hud"] = reset_hud
+                    reset_cmd = parse_reset_hud_command(text)
+                    if reset_cmd is not None:
+                        section, reset_hud = reset_cmd
+                        self.profile[section] = reset_hud
                         save_profile(self.profile, self.config_path)
         except Exception as exc:
             logger.debug("Phone WS closed: %s", exc)

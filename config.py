@@ -19,7 +19,7 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "left_deadzone": 0.14,
         "right_deadzone": 0.18,
         "trigger_threshold": 0.35,
-        "skill_aim_radius_norm": 0.14,  # fraction of screen height
+        "skill_aim_radius_norm": 0.105, # fraction of screen height
         "joystick_radius_norm": 0.12,   # fraction of screen height
         "invert_y": True,               # evdev ABS_Y/RY up is negative, screen up is negative -> handled cleanly
         "bindings": {

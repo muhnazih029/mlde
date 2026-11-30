@@ -234,7 +234,7 @@ function renderGuides() {
   };
   for (const [k, pair] of Object.entries(CFG.hud)) {
     if (k === "minimap") {
-      addGuideEl(k, "MAP", pair[0], pair[1], "17%", "28%", "btn-map", false);
+      addGuideEl(k, "MAP", pair[0], pair[1], "14.5%", "28.5%", "btn-map", false);
       continue;
     }
     if (!labels[k]) continue;

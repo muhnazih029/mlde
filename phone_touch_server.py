@@ -200,6 +200,7 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
 function renderShopModal() {
   const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
   const buyPos = VIEW_HUD.shop_buy || [0.825, 0.895];
+  const prioPos = VIEW_HUD.shop_prio || [0.835, 0.205];
   addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
@@ -213,6 +214,11 @@ function renderShopModal() {
     }
   }
 
+  for (let i = 0; i < 6; i++) {
+    addGuideEl("", "•", 0.238 + i * 0.050, 0.880, 32, 32, "btn-shop-slot");
+  }
+
+  addGuideEl("shop_prio", "PRIO", prioPos[0], prioPos[1], 88, 34, "btn-modal-buy");
   addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 106, 44, "btn-modal-buy");
   addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 66, 42, "btn-modal-close");
 }
@@ -360,7 +366,7 @@ function normToPx(nx, ny) {
 function findAnchor(nx, ny) {
   if (!HAS_PHONE_HUD) return null;
   const checks = shopModalOpen
-    ? [["shop_close", 0.06], ["shop_buy", 0.075]]
+    ? [["shop_close", 0.06], ["shop_buy", 0.075], ["shop_prio", 0.065]]
     : [
         ["joystick_center", 0.13],
         ["basic_attack", 0.08],
@@ -469,6 +475,8 @@ pad.addEventListener("touchstart", (e) => {
     const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const anc = findAnchor(nx, ny);
     if (anc) {
+      anc.startX = t.clientX;
+      anc.startY = t.clientY;
       anchors.set(t.identifier, anc);
       const [tx, ty] = normToPx(anc.targetPos[0], anc.targetPos[1]);
       sendEvent("d", slot, tx, ty);
@@ -479,18 +487,25 @@ pad.addEventListener("touchstart", (e) => {
   }
 }, { passive: false });
 
+function anchorTargetFromTouch(anc, clientX, clientY) {
+  const r = pad.getBoundingClientRect();
+  const scaleY = 1.0 / Math.max(1, r.height);
+  const scaleX = scaleY * (CFG.height / CFG.width);
+  const dx = (clientX - anc.startX) * scaleX;
+  const dy = (clientY - anc.startY) * scaleY;
+  return normToPx(anc.targetPos[0] + dx, anc.targetPos[1] + dy);
+}
+
 pad.addEventListener("touchmove", (e) => {
   if (editMode) return;
   e.preventDefault();
   for (const t of e.changedTouches) {
     const slot = slots.get(t.identifier);
     if (slot === undefined) continue;
-    const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
+    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const anc = anchors.get(t.identifier);
     if (anc) {
-      const dx = nx - anc.phonePos[0];
-      const dy = ny - anc.phonePos[1];
-      const [tx, ty] = normToPx(anc.targetPos[0] + dx, anc.targetPos[1] + dy);
+      const [tx, ty] = anchorTargetFromTouch(anc, t.clientX, t.clientY);
       sendEvent("m", slot, tx, ty);
     } else {
       sendEvent("m", slot, x, y);
@@ -503,13 +518,11 @@ function handleEnd(e) {
   e.preventDefault();
   for (const t of e.changedTouches) {
     const anc = anchors.get(t.identifier);
-    const [nx, ny, x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
+    const [, , x, y] = toNormAndDeviceCoords(t.clientX, t.clientY);
     const slot = freeSlot(t.identifier);
     if (slot === null) continue;
     if (anc) {
-      const dx = nx - anc.phonePos[0];
-      const dy = ny - anc.phonePos[1];
-      const [tx, ty] = normToPx(anc.targetPos[0] + dx, anc.targetPos[1] + dy);
+      const [tx, ty] = anchorTargetFromTouch(anc, t.clientX, t.clientY);
       sendEvent("u", slot, tx, ty);
     } else {
       sendEvent("u", slot, x, y);

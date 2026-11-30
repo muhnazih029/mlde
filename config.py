@@ -102,6 +102,7 @@ DEFAULT_PROFILE: dict[str, Any] = {
         "upgrade3": [0.840, 0.470],
         "shop": [0.115, 0.340],
         "shop_buy": [0.815, 0.875],
+        "shop_prio": [0.835, 0.205],
         "shop_close": [0.915, 0.085],
         "scoreboard": [0.855, 0.055],
         "settings": [0.875, 0.055],

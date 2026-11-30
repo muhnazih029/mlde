@@ -342,6 +342,8 @@ class TestMobaMapper(unittest.TestCase):
         self.assertIn("Geser", html)
         self.assertIn("Reset", html)
         self.assertIn("Refresh", html)
+        self.assertIn("PRIO", html)
+        self.assertIn("anchorTargetFromTouch", html)
         self.assertIn("minimap", html)
         self.assertIn("settings", html)
         self.assertNotIn("QB1", html)

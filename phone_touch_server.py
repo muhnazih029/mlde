@@ -105,11 +105,13 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   #bar button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
   .ok { color: #4ade80; }
   .bad { color: #f87171; }
+  #status { cursor: pointer; user-select: none; }
 </style>
 </head>
 <body>
 <div id="bar">
-  <span id="status" class="bad">Connecting...</span>
+  <span id="status" class="bad" title="Tap untuk upload/hapus gambar background">Connecting...</span>
+  <input id="bgInput" type="file" accept="image/*" style="display:none">
   <button id="fsBtn" type="button">Fullscreen</button>
   <button id="fitBtn" type="button" class="active">Full HP</button>
   <button id="refreshBtn" type="button">Refresh</button>
@@ -133,6 +135,39 @@ const refreshBtn = document.getElementById("refreshBtn");
 const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
 const resetBtn = document.getElementById("resetBtn");
+const bgInput = document.getElementById("bgInput");
+let customBgUrl = null;
+
+function clearCustomBg() {
+  if (customBgUrl) {
+    URL.revokeObjectURL(customBgUrl);
+    customBgUrl = null;
+  }
+  pad.style.backgroundImage = "";
+  bgInput.value = "";
+  if (ws && ws.readyState === WebSocket.OPEN) updateStatusText();
+}
+
+statusEl.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (customBgUrl) {
+    clearCustomBg();
+  } else {
+    bgInput.click();
+  }
+});
+
+bgInput.addEventListener("change", () => {
+  const file = bgInput.files && bgInput.files[0];
+  if (!file) return;
+  clearCustomBg();
+  customBgUrl = URL.createObjectURL(file);
+  pad.style.backgroundImage = "url('" + customBgUrl + "')";
+  pad.style.backgroundSize = "100% 100%";
+  pad.style.backgroundPosition = "center";
+  pad.style.backgroundRepeat = "no-repeat";
+  if (ws && ws.readyState === WebSocket.OPEN) updateStatusText();
+});
 
 let editMode = false;
 let shopModalOpen = false;
@@ -475,7 +510,8 @@ function sendEvent(kind, slot, x, y) {
 
 function updateStatusText() {
   const msText = lastLatencyMs !== null ? (" · " + lastLatencyMs + "ms") : "";
-  statusEl.textContent = "USB Ready (" + CFG.width + "x" + CFG.height + ")" + msText;
+  const bgTag = customBgUrl ? " [BG✕]" : "";
+  statusEl.textContent = "USB Ready (" + CFG.width + "x" + CFG.height + ")" + msText + bgTag;
   statusEl.className = "ok";
 }
 

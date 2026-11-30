@@ -111,6 +111,7 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <div id="bar">
   <span id="status" class="bad">Connecting...</span>
   <button id="fsBtn" type="button">Fullscreen</button>
+  <button id="fitBtn" type="button" class="active">Full HP</button>
   <button id="guideBtn" type="button">Guides</button>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="editBtn" type="button">Geser</button>
@@ -125,6 +126,7 @@ const SHOP_BOUNDS = { xMin: 0.08, xMax: 0.92, yMin: 0.06, yMax: 0.94 };
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
 const fsBtn = document.getElementById("fsBtn");
+const fitBtn = document.getElementById("fitBtn");
 const guideBtn = document.getElementById("guideBtn");
 const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
@@ -133,9 +135,15 @@ const resetBtn = document.getElementById("resetBtn");
 let showGuides = true;
 let editMode = false;
 let shopModalOpen = false;
+let fullPhoneMode = true;
 
 function layoutPad() {
   const vw = window.innerWidth, vh = window.innerHeight;
+  if (fullPhoneMode) {
+    pad.style.width = vw + "px";
+    pad.style.height = vh + "px";
+    return;
+  }
   const targetRatio = CFG.width / CFG.height;
   let pw = vw, ph = vw / targetRatio;
   if (ph > vh) { ph = vh; pw = vh * targetRatio; }
@@ -246,6 +254,14 @@ function renderGuides() {
 layoutPad();
 renderGuides();
 window.addEventListener("resize", layoutPad);
+
+fitBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  fullPhoneMode = !fullPhoneMode;
+  fitBtn.classList.toggle("active", fullPhoneMode);
+  fitBtn.textContent = fullPhoneMode ? "Full HP" : "Fit Rasio";
+  layoutPad();
+});
 
 guideBtn.addEventListener("click", (e) => {
   e.stopPropagation();

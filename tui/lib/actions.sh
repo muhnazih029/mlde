@@ -15,7 +15,7 @@ adb_ensure() {
     status_refresh
     if [[ -z $ADB_DEV && -n $WD_IP && $WD_IP != "-" ]]; then
         ui_note "connecting adb to ${WD_IP}:5555 ..."
-        "$MLDE_ADB" connect "${WD_IP}:5555" >/dev/null 2>&1 || true
+        timeout 15 "$MLDE_ADB" connect "${WD_IP}:5555" >/dev/null 2>&1 || true
         status_refresh
     fi
     [[ -n $ADB_DEV ]]
@@ -52,9 +52,9 @@ niri_float_mlbb() {
         ui_warn "MLBB window not found in niri"
         return 1
     }
-    niri msg action move-window-to-floating --id "$id" >/dev/null 2>&1
-    niri msg action set-window-width --id "$id" "$w" >/dev/null 2>&1
-    niri msg action set-window-height --id "$id" "$h" >/dev/null 2>&1
+    timeout 10 niri msg action move-window-to-floating --id "$id" >/dev/null 2>&1 || true
+    timeout 10 niri msg action set-window-width --id "$id" "$w" >/dev/null 2>&1 || true
+    timeout 10 niri msg action set-window-height --id "$id" "$h" >/dev/null 2>&1 || true
     ui_ok "MLBB window floated at ${w}x${h} (id $id)"
 }
 

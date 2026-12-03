@@ -87,15 +87,17 @@ status_mapper() {
 
 status_adb() {
     ADB_DEV=""
-    ADB_ANY=""
+    ADB_PHONE=""
     [[ -n $MLDE_ADB ]] || return 0
     local out
     out=$(timeout 3 "$MLDE_ADB" devices 2>/dev/null || true)
-    ADB_ANY=$(awk 'NR>1 && $2=="device"{print $1}' <<<"$out" | head -1)
     if [[ -n $WD_IP && $WD_IP != "-" ]]; then
         ADB_DEV=$(awk -v ip="$WD_IP:5555" '$1==ip && $2=="device"{print $1}' <<<"$out")
     fi
-    [[ -n $ADB_DEV ]] || ADB_DEV="$ADB_ANY"
+    if [[ -z $ADB_DEV ]]; then
+        ADB_DEV=$(awk 'NR>1 && $2=="device" && $1 ~ /^192\.168\.240\.[0-9]+:5555$/{print $1}' <<<"$out" | head -1)
+    fi
+    ADB_PHONE=$(awk 'NR>1 && $2=="device" && $1 !~ /^192\.168\.240\./{print $1}' <<<"$out" | head -1)
 }
 
 # status_header — three-line header for the main menu

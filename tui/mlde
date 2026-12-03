@@ -57,13 +57,10 @@ main_menu() {
         MLDE_FOOTER_NARROW=0
         MLDE_QQUIT=1
         sel=$({
-            ui_row play "Play" "launch MLBB with a profile + start the mapper"
-            ui_row stream "Stream" "Sunshine host for the phone"
-            ui_row perf "Performance" "load, animations, force stop"
-            ui_row controller "Controller" "keyboard · gamepad · phone"
-            ui_row mapper "Mapper" "TUI, bindings, ASCII map, keybind data"
+            ui_row play "Play" "launch Waydroid + MLBB + controller"
+            ui_row controller "Controller" "keyboard · gamepad · phone · calibrate"
             ui_row profiles "Profiles" "phone/tablet display + mapper config"
-            ui_row system "System" "restart, adb, logs, window"
+            ui_row system "System" "reset size, restart waydroid, adb, logs"
             ui_row doctor "Doctor" "check dependencies and services"
             ui_row quit "Quit" ""
         } | ui_menu "mlde" "'$SELF' _preview {1}") || true

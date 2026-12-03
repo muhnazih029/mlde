@@ -8,6 +8,10 @@ _MLDE_ACTIONS_SH=1
 
 adb_run() {
     [[ -n ${MLDE_ADB:-} && -n ${ADB_DEV:-} ]] || return 1
+    if [[ $ADB_DEV != 192.168.240.*:* && ( -z ${WD_IP:-} || $ADB_DEV != "${WD_IP}:5555" ) ]]; then
+        ui_err "refusing adb_run on non-Waydroid device: $ADB_DEV"
+        return 1
+    fi
     timeout 15 "$MLDE_ADB" -s "$ADB_DEV" "$@"
 }
 
@@ -227,6 +231,7 @@ act_system() {
         MLDE_QQUIT=1
         sel=$({
             ui_row float "Float MLBB window" "active profile size"
+            ui_row reset "Reset Waydroid size" "wm size reset (Waydroid only)"
             ui_row adb "ADB connect" "connect to ${WD_IP}:5555"
             ui_row adbdisc "ADB disconnect" "drop the current adb link"
             ui_row restart "Restart Waydroid" "session stop + start"
@@ -241,6 +246,7 @@ act_system() {
         MLDE_QQUIT=0
         case ${sel%%$'\t'*} in
             float) niri_float_mlbb "$(prof_width "$(prof_active_id)")" "$(prof_height "$(prof_active_id)")" || true; ui_pause ;;
+            reset) play_reset ;;
             adb) sys_adb ;;
             adbdisc) sys_adb_disconnect ;;
             restart) sys_restart ;;

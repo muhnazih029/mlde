@@ -23,11 +23,12 @@ mapper_cmd() {
     cfg=$(prof_config_path "$id") || return 1
     bin=$(mapper_bin) || return 1
     case $mode in
+        all) printf '%s --with-phone --config %q' "$bin" "$cfg" ;;
         tui) printf '%s --tui --config %q' "$bin" "$cfg" ;;
         mapper) printf '%s --config %q' "$bin" "$cfg" ;;
         phone) printf '%s --phone --config %q' "$bin" "$cfg" ;;
         *)
-            printf '%s --tui --config %q' "$bin" "$cfg"
+            printf '%s --with-phone --config %q' "$bin" "$cfg"
             ;;
     esac
 }
@@ -37,10 +38,11 @@ mapper_cmd_short() {
     local id=$1 mode=${2:-$(prof_mode "$1")} cfg
     cfg=$(basename "$(prof_config_path "$id")" 2>/dev/null) || return 1
     case $mode in
+        all) printf 'mlbb-mapper --with-phone --config %s' "$cfg" ;;
         tui) printf 'mlbb-mapper --tui --config %s' "$cfg" ;;
         mapper) printf 'mlbb-mapper --config %s' "$cfg" ;;
         phone) printf 'mlbb-mapper --phone --config %s' "$cfg" ;;
-        *) printf 'mlbb-mapper --tui --config %s' "$cfg" ;;
+        *) printf 'mlbb-mapper --with-phone --config %s' "$cfg" ;;
     esac
 }
 

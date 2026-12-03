@@ -162,6 +162,11 @@ def main() -> int:
         help="Start black multi-touch phone web controller over USB (adb reverse / USB tethering)",
     )
     parser.add_argument(
+        "--with-phone",
+        action="store_true",
+        help="Start phone web controller in background alongside gamepad + keyboard mapper",
+    )
+    parser.add_argument(
         "--phone-port",
         type=int,
         default=8765,
@@ -203,6 +208,40 @@ def main() -> int:
     if args.phone:
         return _run_phone_mode(touch, profile, serial, args.phone_port, client, args.config)
 
+    phone_stop = None
+    if args.with_phone:
+        import asyncio
+        import threading
+
+        phones = setup_phone_adb_reverse(args.phone_port, serial) if not isinstance(client, StdoutSink) else []
+        ips = get_local_ipv4s()
+        phone_server = PhoneTouchServer(touch, profile, port=args.phone_port, config_path=args.config)
+        phone_stop = threading.Event()
+
+        def _phone_bg() -> None:
+            async def _bg_serve() -> None:
+                stop_ev = asyncio.Event()
+
+                async def _watch() -> None:
+                    while not phone_stop.is_set():
+                        await asyncio.sleep(0.2)
+                    stop_ev.set()
+
+                watcher = asyncio.create_task(_watch())
+                try:
+                    await phone_server.serve(stop_event=stop_ev)
+                finally:
+                    watcher.cancel()
+
+            asyncio.run(_bg_serve())
+
+        threading.Thread(target=_phone_bg, daemon=True).start()
+        print(f"- Phone Web Controller aktif di port {args.phone_port}:")
+        if phones:
+            print(f"  USB adb reverse ({', '.join(phones)}): http://127.0.0.1:{args.phone_port}")
+        for item in ips:
+            print(f"  LAN/Tethering ({item}): http://{item.split(': ')[1]}:{args.phone_port}")
+
     mapper = MobaMapper(touch, profile)
     loop = EvdevInputLoop(
         mapper,
@@ -229,6 +268,8 @@ def main() -> int:
     try:
         loop.run()
     finally:
+        if phone_stop is not None:
+            phone_stop.set()
         mapper.release_all()
         client.close()
     return 0

@@ -144,9 +144,10 @@ prof_edit() {
         return 1
     }
     mode=$(ui_pick "run mode" \
-        "tui"$'\t'"TUI dashboard — keyboard + gamepad + phone" \
+        "all"$'\t'"Auto: Gamepad + Keyboard + Phone Web" \
+        "phone"$'\t'"Phone touch controller only" \
         "mapper"$'\t'"Keyboard + gamepad only" \
-        "phone"$'\t'"Phone touch controller only") || mode=${mode:-tui}
+        "tui"$'\t'"Legacy Python TUI dashboard") || mode=${mode:-all}
     cfg=$(ui_ask "profile · config" "mlbb-mapper config file:" "$cfg")
     [[ -n $cfg ]] || return 0
 
@@ -193,9 +194,10 @@ prof_add() {
         return 1
     }
     mode=$(ui_pick "run mode" \
-        "tui"$'\t'"TUI dashboard — keyboard + gamepad + phone" \
+        "all"$'\t'"Auto: Gamepad + Keyboard + Phone Web" \
+        "phone"$'\t'"Phone touch controller only" \
         "mapper"$'\t'"Keyboard + gamepad only" \
-        "phone"$'\t'"Phone touch controller only") || mode=tui
+        "tui"$'\t'"Legacy Python TUI dashboard") || mode=all
 
     local tmp="$reg.tmp.$$"
     jq --arg id "$id" --arg l "$label" --arg c "$cfg" --argjson w "$w" --argjson h "$h" --arg m "$mode" \

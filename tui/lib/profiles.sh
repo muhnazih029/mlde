@@ -285,6 +285,8 @@ prof_play() {
         fi
     else
         ui_warn "adb not reachable; open Waydroid manually with: waydroid show-full-ui"
+        ui_note "play aborted before launching MLBB / mapper"
+        return 1
     fi
 
     prof_set_active "$id"

@@ -58,7 +58,6 @@ ctl_keyboard() {
         MLDE_FOOTER=$(ui_footer "esc back   q quit")
         MLDE_QQUIT=1
         sel=$({
-            ui_row toggle "Toggle enabled" "enable/disable keyboard mapping on mapper start"
             ui_row bindings "Show bindings" "keys → MLBB actions"
             ui_row cal "Calibrate keys" "bind keys with the wizard"
             ui_row back "Back" ""
@@ -68,7 +67,6 @@ ctl_keyboard() {
         }
         MLDE_QQUIT=0
         case ${sel%%$'\t'*} in
-            toggle) ctl_toggle_keyboard "$id" ;;
             bindings) mapper_bindings keyboard "$id" ;;
             cal) mapper_calibrate keyboard "$id"; ui_pause ;;
             back | "") return 0 ;;
@@ -85,27 +83,8 @@ ctl_toggle_key() {
     jq -r '.keyboard.toggle_key // "KEY_F1"' "$cfg" 2>/dev/null || printf 'KEY_F1'
 }
 
-ctl_toggle_keyboard() {
-    local id=$1 cfg cur new tmp
-    cfg=$(prof_config_path "$id") || {
-        ui_err "profile $id has no config file"
-        ui_pause
-        return 1
-    }
-    [[ -f $cfg ]] || {
-        ui_err "config not found: $cfg"
-        ui_pause
-        return 1
-    }
-    cur=$(jq -r '.keyboard.enabled_by_default // true' "$cfg")
-    new=true
-    [[ $cur == true ]] && new=false
-    tmp="$cfg.tmp.$$"
-    jq --argjson v "$new" '.keyboard.enabled_by_default = $v' "$cfg" >"$tmp" && mv "$tmp" "$cfg"
-    ui_ok "keyboard mapping on start: $new"
-    ui_note "runtime toggle stays $(ctl_toggle_key "$id") while the mapper is running"
-    ui_pause
-}
+# NOTE: start-time keyboard enable/disable now lives in the profile config only;
+# the runtime on/off switch is the F1 key inside `mlbb-tui` (see README).
 
 # --- gamepad ----------------------------------------------------------------
 

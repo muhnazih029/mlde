@@ -163,7 +163,7 @@ class ScrcpyTouchClient:
         logger.warning("Could not detect resolution; falling back to %dx%d", self.width, self.height)
         return self.width, self.height
 
-    def _connect_control_socket(self, timeout_s: float = 6.0) -> socket.socket:
+    def _connect_control_socket(self, timeout_s: float = 15.0) -> socket.socket:
         deadline = time.monotonic() + timeout_s
         last_err: Exception | None = None
         while time.monotonic() < deadline:
@@ -179,11 +179,12 @@ class ScrcpyTouchClient:
                 if dummy:
                     sock.settimeout(None)
                     return sock
+                last_err = EOFError("scrcpy-server socket closed before dummy byte")
                 sock.close()
             except OSError as exc:
                 last_err = exc
                 sock.close()
-            time.sleep(0.1)
+            time.sleep(0.15)
         raise RuntimeError(f"Timed out connecting to scrcpy-server socket: {last_err}")
 
     def send_touch(self, action: int, pointer_id: int, x: int, y: int) -> None:

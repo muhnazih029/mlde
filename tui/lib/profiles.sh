@@ -272,20 +272,21 @@ prof_play() {
     fi
     ui_ok "waydroid session running (${WD_IP})"
 
+    ui_note "launching MLBB via waydroid ..."
+    nohup waydroid app launch "$MLDE_MLBB_PKG" >/tmp/mlde-waydroid-app.log 2>&1 &
+
     if adb_ensure; then
         ui_ok "adb connected (${ADB_DEV})"
         adb_run shell wm size "${w}x${h}" >/dev/null 2>&1
         ui_ok "android surface set to ${w}x${h}"
-        adb_run shell monkey -p "$MLDE_MLBB_PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-        sleep 1
         if adb_run shell pidof "$MLDE_MLBB_PKG" >/dev/null 2>&1; then
             ui_ok "MLBB launched"
         else
             ui_warn "MLBB did not report a pid yet (it may still be loading)"
         fi
     else
-        ui_warn "adb not reachable; open Waydroid manually with: waydroid show-full-ui"
-        ui_note "play aborted before launching MLBB / mapper"
+        ui_warn "adb not reachable (${WD_IP}:5555); wm size not applied yet"
+        ui_note "play aborted before starting mapper"
         ui_pause
         return 1
     fi

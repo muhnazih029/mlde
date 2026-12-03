@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# mlde — Mobile Legends Deck launcher.
+# The TUI lives in tui/; the mapper engine stays in this repo untouched.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+exec "$ROOT/tui/mlde" "$@"

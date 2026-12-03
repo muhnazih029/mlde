@@ -1,0 +1,21 @@
+{
+  "active": "phone",
+  "profiles": [
+    {
+      "id": "phone",
+      "label": "Phone",
+      "config": "profile.json",
+      "width": 1366,
+      "height": 614,
+      "mode": "tui"
+    },
+    {
+      "id": "tablet",
+      "label": "Tablet",
+      "config": "tablet.json",
+      "width": 864,
+      "height": 720,
+      "mode": "tui"
+    }
+  ]
+}

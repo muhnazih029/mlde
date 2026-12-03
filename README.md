@@ -1,12 +1,74 @@
-# Waydroid MLBB Twin-Stick & Keyboard Mapper
+# mlde — Mobile Legends Deck
 
-Touch mapper khusus untuk **Mobile Legends: Bang Bang** di **Waydroid** (aman untuk Wayland/Niri, mendukung **Stick USB & Bluetooth** sekaligus + **Keyboard & Mouse** sebagai cadangan).
+TUI + touch mapper untuk **Mobile Legends: Bang Bang** di **Waydroid** (aman untuk Wayland/Niri, mendukung **Stick USB & Bluetooth** sekaligus + **Keyboard & Mouse** sebagai cadangan).
+
+`mlde` adalah antarmuka utamanya: satu layar untuk memilih profil (phone/tablet), membuka game, menjalankan mapper, dan mengedit tombol. Mesin mapping tetap di Python repo ini dan dipanggil apa adanya.
 
 Menggunakan protokol injeksi multi-touch `scrcpy-server` (via `adb forward`) langsung dari Linux host ke Android `InputManager`, sehingga:
 - Tidak butuh root / Magisk / Shizuku / modifikasi container LXC `/dev/input`.
 - Tidak tergantung overlay transparan Wayland/Niri (berbeda dengan keymapper berbasis overlay GTK/X11).
 - Menggabungkan sumbu analog (`ABS_X`/`ABS_Y`, `ABS_RX`/`ABS_RY`) per `SYN_REPORT` agar pergerakan 360° mulus tanpa *flicker* setengah-frame.
 - Aman jika kabel USB stick putus-nyambung di tengah match (otomatis melepas semua sentuhan agar hero tidak nyangkut, lalu auto-reconnect saat kabel/Bluetooth tersambung kembali).
+
+## TUI mlde
+
+```bash
+./mlde                 # dari repo
+mlde                   # kalau ~/.local/bin/mlde sudah diarahkan ke repo ini
+mlde doctor            # cek dependency
+mlde profiles          # langsung ke menu profil
+mlde mapper            # langsung ke menu mapper
+```
+
+TUI berjalan di terminal yang sedang dipakai (butuh `fzf` + `jq`, tanpa Python/Node tambahan).
+
+| Menu | Isi |
+|---|---|
+| **Play** | pilih profil → set `wm size` → buka MLBB → float window → jalankan mapper |
+| **Stream** | Sunshine host: start, stop, port, info Artemis |
+| **Performance** | load, animasi Android, show touches, force stop, battery |
+| **Controller** | Keyboard / Gamepad / Phone / **Calibrate** — status, bindings, kalibrasi |
+| **Mapper** | buka `mlbb-tui`, test input, ASCII map, keybind data |
+| **Profiles** | kelola profil phone/tablet: label, `wm size`, mode, config JSON |
+| **System** | float window, adb, restart Waydroid, logcat, log |
+| **Doctor** | cek dependency dan service |
+
+### Profil
+
+Dua profil awal:
+
+| Profil | `wm size` | Config |
+|---|---|---|
+| Phone | 1366×614 | `~/.config/waydroid-mlbb-mapper/profile.json` |
+| Tablet | 864×720 | `~/.config/waydroid-mlbb-mapper/tablet.json` |
+
+Registry-nya ada di `~/.config/waydroid-mlbb-mapper/mlde-profiles.json` (di-seed dari `tui/data/profiles.json`). Bisa tambah profil dari config JSON lain, duplicate, edit ukuran/mode, dan hapus dari registry tanpa menghapus file config.
+
+Mode per profil:
+- `tui` — dashboard `mlbb-tui` (keyboard + gamepad + phone sekaligus)
+- `mapper` — keyboard + gamepad saja
+- `phone` — phone touch controller saja (`--phone`)
+
+### Play per sumber input
+
+`Play` selalu membuka game dengan profil yang dipilih. Yang berbeda adalah input yang dikirim:
+
+| Sumber | Cara kerja |
+|---|---|
+| Keyboard | aktif selama mapper berjalan; `F1` men-toggle saat runtime |
+| Gamepad | mapper membaca evdev dan menulis touch lewat scrcpy-server |
+| Phone | `--phone` membuka web controller; HP jadi layar sentuh hitam, game tetap di laptop |
+
+### Mapper (edit tombol)
+
+`Mapper → Open mapper TUI` menjalankan `mlbb-tui` dengan config profil aktif. Di sana tersedia Stick, Keyboard, Phone, dan Remapper — inilah tempat mengedit tombol. Kalibrasi lain:
+
+```bash
+mlbb-calibrate --config ~/.config/waydroid-mlbb-mapper/profile.json
+mlbb-mapper --calibrate-stick --config ...
+mlbb-mapper --calibrate-keyboard --config ...
+mlbb-mapper --test-input --config ...
+```
 
 ## Prasyarat
 - Linux dengan Python 3, `python-evdev`, `PyGObject` (GTK4 untuk kalibrator visual), dan `adb`
@@ -107,4 +169,4 @@ Menggunakan protokol injeksi multi-touch `scrcpy-server` (via `adb forward`) lan
    python3 -m unittest discover -s tests -v
    ```
 
-Konfigurasi pengguna tersimpan di `~/.config/waydroid-mlbb-mapper/profile.json`.
+Konfigurasi pengguna tersimpan di `~/.config/waydroid-mlbb-mapper/profile.json`; registry profil TUI ada di `~/.config/waydroid-mlbb-mapper/mlde-profiles.json`.

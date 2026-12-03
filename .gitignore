@@ -7,3 +7,8 @@ venv/
 *.png
 *.log
 .DS_Store
+
+# mlde TUI runtime state
+tui/data/.status
+tui/data/.active
+tui/data/exports/

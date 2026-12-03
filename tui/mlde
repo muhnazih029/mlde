@@ -1,0 +1,238 @@
+#!/usr/bin/env bash
+# mlde — Mobile Legends Deck: a compact TUI on top of waydroid-mlbb-mapper.
+#
+# Usage:
+#   mlde                 run in the current terminal
+#   mlde doctor          print environment checks
+#   mlde profiles        jump straight to the profiles menu
+#   mlde mapper          jump straight to the mapper menu
+
+set -uo pipefail
+
+SELF=$(readlink -f "${BASH_SOURCE[0]}")
+MLDE_ROOT=$(cd "$(dirname "$SELF")" && pwd)
+MLDE_REPO=$(cd "$MLDE_ROOT/.." && pwd)
+export MLDE_ROOT MLDE_REPO
+
+# shellcheck source=lib/ui.sh
+source "$MLDE_ROOT/lib/ui.sh"
+# shellcheck source=lib/status.sh
+source "$MLDE_ROOT/lib/status.sh"
+# shellcheck source=lib/profiles.sh
+source "$MLDE_ROOT/lib/profiles.sh"
+# shellcheck source=lib/mapper.sh
+source "$MLDE_ROOT/lib/mapper.sh"
+# shellcheck source=lib/keybinds.sh
+source "$MLDE_ROOT/lib/keybinds.sh"
+# shellcheck source=lib/actions.sh
+source "$MLDE_ROOT/lib/actions.sh"
+# shellcheck source=lib/stream.sh
+source "$MLDE_ROOT/lib/stream.sh"
+# shellcheck source=lib/controller.sh
+source "$MLDE_ROOT/lib/controller.sh"
+
+require_tools() {
+    local missing=()
+    command -v fzf >/dev/null 2>&1 || missing+=(fzf)
+    command -v jq >/dev/null 2>&1 || missing+=(jq)
+    if ((${#missing[@]})); then
+        printf 'mlde: missing required tools: %s\n' "${missing[*]}" >&2
+        printf 'install with: sudo pacman -S %s\n' "${missing[*]}" >&2
+        exit 1
+    fi
+    if [[ ! -t 1 ]]; then
+        printf 'mlde: needs an interactive terminal\n' >&2
+        exit 1
+    fi
+}
+
+main_menu() {
+    local sel
+    while true; do
+        status_refresh
+        status_cache_write
+        MLDE_HEADER=$(status_header)
+        MLDE_FOOTER_NARROW=1
+        MLDE_FOOTER=$(ui_footer "esc back   q quit   / search   ↑↓ move")
+        MLDE_FOOTER_NARROW=0
+        MLDE_QQUIT=1
+        sel=$({
+            ui_row play "Play" "launch MLBB with a profile + start the mapper"
+            ui_row stream "Stream" "Sunshine host for the phone"
+            ui_row perf "Performance" "load, animations, force stop"
+            ui_row controller "Controller" "keyboard · gamepad · phone"
+            ui_row mapper "Mapper" "TUI, bindings, ASCII map, keybind data"
+            ui_row profiles "Profiles" "phone/tablet display + mapper config"
+            ui_row system "System" "restart, adb, logs, window"
+            ui_row doctor "Doctor" "check dependencies and services"
+            ui_row quit "Quit" ""
+        } | ui_menu "mlde" "'$SELF' _preview {1}") || true
+        MLDE_QQUIT=0
+
+        case ${sel%%$'\t'*} in
+            play) play_menu ;;
+            stream) stream_menu ;;
+            perf) act_perf ;;
+            controller) ctl_menu ;;
+            mapper) mapper_menu ;;
+            profiles) prof_menu ;;
+            system) act_system ;;
+            doctor) run_doctor ;;
+            "" | quit)
+                ui_clear
+                exit 0
+                ;;
+        esac
+    done
+}
+
+run_doctor() {
+    ui_clear
+    ui_title "Doctor"
+    local ok=0 fail=0
+    check() {
+        local label=$1 cmd=$2
+        if eval "$cmd" >/dev/null 2>&1; then
+            ui_ok "$label"
+            ok=$((ok + 1))
+        else
+            ui_err "$label"
+            fail=$((fail + 1))
+        fi
+    }
+    check "fzf installed" "command -v fzf"
+    check "jq installed" "command -v jq"
+    check "mlbb-mapper binary" "[[ -n ${MLDE_MAPPER_BIN:-} ]]"
+    check "mlbb-calibrate binary" "[[ -n ${MLDE_CAL_BIN:-} ]]"
+    check "mlbb-mapper config dir" "[[ -d $MLDE_MAPPER_DIR ]]"
+    check "active profile config" "[[ -f $(prof_active_config) ]]"
+    check "waydroid installed" "command -v waydroid"
+    check "waydroid session running" "waydroid status | grep -q 'Session:.*RUNNING'"
+    check "adb binary" "[[ -x $MLDE_ADB ]]"
+    check "niri available" "command -v niri"
+    check "sunshine installed" "command -v sunshine"
+    check "sunshine config" "[[ -f $MLDE_SUNSHINE_CONF ]]"
+    check "keybind layout file" "kb_layout_file"
+    printf '\n' >&2
+    if ((fail == 0)); then
+        ui_ok "$ok checks passed"
+    else
+        ui_warn "$ok passed, $fail failed"
+    fi
+    ui_pause
+}
+
+preview_item() {
+    local id=$1
+    status_cache_load || status_refresh
+    case $id in
+        play)
+            printf '%sprofiles%s\n' "$C_ACCENT" "$C_RESET"
+            prof_rows | sed 's/^[^\t]*\t//; s/\t/  /' | while IFS= read -r line; do
+                printf '  %s\n' "$line"
+            done
+            printf '\n%sactive%s  %s\n' "$C_ACCENT" "$C_RESET" "$(prof_active_label)"
+            printf '%sconfig%s  %s\n' "$C_ACCENT" "$C_RESET" "$(basename "$(prof_active_config)")"
+            printf '%scommand%s %s\n' "$C_ACCENT" "$C_RESET" "$(mapper_cmd_short "$(prof_active_id)")"
+            ;;
+        stream)
+            status_detail
+            printf '\n%snotes%s\n' "$C_ACCENT" "$C_RESET"
+            printf '  launcher asks sudo for firewall ports\n'
+            printf '  runs in its own window, TUI stays open\n'
+            ;;
+        perf)
+            printf '%sload%s  %s\n' "$C_ACCENT" "$C_RESET" "$(cut -d' ' -f1-3 /proc/loadavg)"
+            printf '%smem%s   %s\n' "$C_ACCENT" "$C_RESET" "$(free -h 2>/dev/null | awk '/^Mem:/{print $3"/"$2}')"
+            printf '\n%stop cpu%s\n' "$C_ACCENT" "$C_RESET"
+            ps -eo pcpu,comm --sort=-pcpu 2>/dev/null | head -6
+            ;;
+        controller)
+            printf '%ssources%s\n' "$C_ACCENT" "$C_RESET"
+            printf '  keyboard  %s\n' "$(ctl_keyboard_enabled "$(prof_active_id)")"
+            printf '  gamepad   %s\n' "${PAD_NAME:-not connected}"
+            printf '  phone     %s :%s\n' "$PHONE_STATE" "$MLDE_PHONE_PORT"
+            printf '\n%sphone url%s\n' "$C_ACCENT" "$C_RESET"
+            printf '  http://%s:%s\n' "$(local_ip)" "$MLDE_PHONE_PORT"
+            ;;
+        mapper)
+            printf '%sstate%s    %s\n' "$C_ACCENT" "$C_RESET" "$MAPPER_STATE"
+            printf '%sprofile%s  %s\n' "$C_ACCENT" "$C_RESET" "$(prof_active_label)"
+            printf '%sconfig%s   %s\n' "$C_ACCENT" "$C_RESET" "$(basename "$(prof_active_config)")"
+            printf '%scommand%s  %s\n' "$C_ACCENT" "$C_RESET" "$(mapper_cmd_short "$(prof_active_id)")"
+            ;;
+        profiles)
+            printf '%sregistry%s\n' "$C_ACCENT" "$C_RESET"
+            printf '  %s\n' "$(prof_registry)"
+            printf '\n%sentries%s\n' "$C_ACCENT" "$C_RESET"
+            prof_ids | while IFS= read -r pid; do
+                printf '  %-10s %sx%s  %s\n' "$pid" "$(prof_width "$pid")" "$(prof_height "$pid")" "$(prof_get "$pid" config)"
+            done
+            ;;
+        system)
+            status_detail
+            ;;
+        doctor)
+            printf '%stools%s\n' "$C_ACCENT" "$C_RESET"
+            for t in fzf jq mlbb-mapper mlbb-calibrate mlbb-tui waydroid adb antimicrox sunshine niri; do
+                if command -v "$t" >/dev/null 2>&1; then
+                    printf '  %s●%s %s\n' "$C_OK" "$C_RESET" "$t"
+                else
+                    printf '  %s●%s %s\n' "$C_ERR" "$C_RESET" "$t"
+                fi
+            done
+            ;;
+        quit)
+            printf 'exit mlde\n'
+            ;;
+        *)
+            printf 'no preview\n'
+            ;;
+    esac
+    printf '\n%s\n' "$(ui_dot ok) running  $(ui_dot warn) partial  $(ui_dot off) stopped"
+}
+
+main() {
+    case ${1:-} in
+        _preview)
+            preview_item "${2:-}"
+            exit 0
+            ;;
+        --inside | --inline)
+            shift || true
+            ;;
+        doctor)
+            require_tools
+            run_doctor
+            exit 0
+            ;;
+        profiles)
+            require_tools
+            prof_menu
+            exit 0
+            ;;
+        mapper)
+            require_tools
+            mapper_menu
+            exit 0
+            ;;
+        keybinds)
+            require_tools
+            kb_menu
+            exit 0
+            ;;
+        -h | --help | help)
+            sed -n '2,9p' "$SELF" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        "") ;;
+        *)
+            printf 'mlde: unknown command %s\n' "$1" >&2
+            exit 1
+            ;;
+    esac
+    require_tools
+    main_menu
+}
+
+main "$@"

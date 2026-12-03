@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "name": "default",
+  "screen": { "width": 1366, "height": 614 },
+  "bindings": [
+    { "id": "move_up", "label": "Move up", "key": "w", "pad": "stick_up", "widget": "dpad", "mode": "hold", "x": 230, "y": 480 },
+    { "id": "move_down", "label": "Move down", "key": "s", "pad": "stick_down", "widget": "dpad", "mode": "hold", "x": 230, "y": 480 },
+    { "id": "move_left", "label": "Move left", "key": "a", "pad": "stick_left", "widget": "dpad", "mode": "hold", "x": 230, "y": 480 },
+    { "id": "move_right", "label": "Move right", "key": "d", "pad": "stick_right", "widget": "dpad", "mode": "hold", "x": 230, "y": 480 },
+    { "id": "attack", "label": "Basic attack", "key": "space", "pad": "btn_y", "widget": "single_click", "mode": "tap", "x": 1170, "y": 500 },
+    { "id": "skill1", "label": "Skill 1", "key": "j", "pad": "btn_a", "widget": "aim", "mode": "hold", "x": 1055, "y": 445 },
+    { "id": "skill2", "label": "Skill 2", "key": "k", "pad": "btn_x", "widget": "aim", "mode": "hold", "x": 1150, "y": 390 },
+    { "id": "ultimate", "label": "Ultimate", "key": "l", "pad": "btn_b", "widget": "aim", "mode": "hold", "x": 1235, "y": 310 },
+    { "id": "level_skill1", "label": "Level up S1", "key": "z", "pad": "none", "widget": "single_click", "mode": "tap", "x": 940, "y": 555 },
+    { "id": "level_skill2", "label": "Level up S2", "key": "x", "pad": "none", "widget": "single_click", "mode": "tap", "x": 1045, "y": 555 },
+    { "id": "level_ultimate", "label": "Level up ult", "key": "c", "pad": "none", "widget": "single_click", "mode": "tap", "x": 1150, "y": 555 },
+    { "id": "battle_spell", "label": "Battle spell", "key": "g", "pad": "btn_lt", "widget": "single_click", "mode": "tap", "x": 520, "y": 520 },
+    { "id": "cancel_cast", "label": "Cancel casting", "key": "v", "pad": "btn_rt", "widget": "single_click", "mode": "tap", "x": 1230, "y": 470 },
+    { "id": "target_lock", "label": "Target lock", "key": "r", "pad": "btn_rs", "widget": "single_click", "mode": "tap", "x": 1180, "y": 560 },
+    { "id": "attack_tower", "label": "Attack tower", "key": "t", "pad": "none", "widget": "single_click", "mode": "tap", "x": 1240, "y": 520 },
+    { "id": "attack_minion", "label": "Attack minion", "key": "y", "pad": "none", "widget": "single_click", "mode": "tap", "x": 1120, "y": 560 },
+    { "id": "recall", "label": "Recall", "key": "b", "pad": "btn_back", "widget": "single_click", "mode": "tap", "x": 60, "y": 250 },
+    { "id": "item1", "label": "Item 1", "key": "1", "pad": "btn_dpad_up", "widget": "single_click", "mode": "tap", "x": 560, "y": 70 },
+    { "id": "item2", "label": "Item 2", "key": "2", "pad": "btn_dpad_right", "widget": "single_click", "mode": "tap", "x": 660, "y": 70 },
+    { "id": "item3", "label": "Item 3", "key": "3", "pad": "btn_dpad_down", "widget": "single_click", "mode": "tap", "x": 760, "y": 70 },
+    { "id": "map_ping", "label": "Map ping", "key": "m", "pad": "btn_ls", "widget": "single_click", "mode": "tap", "x": 120, "y": 120 },
+    { "id": "quick_chat", "label": "Quick chat", "key": "n", "pad": "none", "widget": "single_click", "mode": "tap", "x": 1290, "y": 40 },
+    { "id": "scoreboard", "label": "Scoreboard", "key": "tab", "pad": "none", "widget": "single_click", "mode": "tap", "x": 683, "y": 30 },
+    { "id": "camera_reset", "label": "Camera reset", "key": "h", "pad": "none", "widget": "single_click", "mode": "tap", "x": 683, "y": 300 },
+    { "id": "close_popup", "label": "Close popup", "key": "esc", "pad": "btn_lb", "widget": "single_click", "mode": "tap", "x": 1290, "y": 90 },
+    { "id": "confirm", "label": "Confirm / start", "key": "enter", "pad": "btn_start", "widget": "single_click", "mode": "tap", "x": 683, "y": 520 }
+  ]
+}

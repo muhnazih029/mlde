@@ -1,6 +1,47 @@
+<p align="center">
+  <img src="assets/logo.svg" alt="mlde logo" width="96" height="96" />
+</p>
+
 # mlde — Mobile Legends Deck
 
-TUI + touch mapper untuk **Mobile Legends: Bang Bang** di **Waydroid** (aman untuk Wayland/Niri, mendukung **Stick USB & Bluetooth** sekaligus + **Keyboard & Mouse** sebagai cadangan).
+![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![License](https://img.shields.io/badge/License-MIT-22c55e)
+
+TUI + multi-touch mapper untuk **Mobile Legends: Bang Bang** di **Waydroid** (aman untuk Wayland/Niri, mendukung **Phone Web Touch Controller** `:8765`, **Stick USB & Bluetooth**, serta **Keyboard & Mouse** sekaligus).
+
+## Arsitektur
+
+```mermaid
+flowchart LR
+  subgraph Input["Input Sources"]
+    P["Phone Browser (:8765)\n2S / 3S / 4S + Shop"]
+    G["USB / BT Gamepad\n(evdev)"]
+    K["Keyboard & Mouse\n(evdev, F1 toggle)"]
+  end
+
+  subgraph Host["Linux Host (mlde + Python Engine)"]
+    TUI["mlde TUI (bash + fzf)"]
+    WS["PhoneTouchServer\n(HTTP + WebSocket)"]
+    MAP["MobaMapper\n(Stick + Aim + Macros)"]
+    MUX["TouchMux\n(Thread-safe slots 0..9)"]
+  end
+
+  subgraph Android["Waydroid Container (192.168.240.x:5555)"]
+    SCR["scrcpy-server\n(adb forward :27183)"]
+    MLBB["Mobile Legends\n(InputManager)"]
+  end
+
+  P -- "adb reverse :8765 / LAN WS" --> WS
+  WS --> MUX
+  G --> MAP
+  K --> MAP
+  MAP --> MUX
+  TUI -- "Waydroid-only ADB + Niri float" --> Android
+  TUI -- "launches (--with-phone)" --> MAP
+  MUX -- "binary touch packets" --> SCR
+  SCR --> MLBB
+```
 
 `mlde` adalah antarmuka utamanya: satu layar untuk memilih profil (phone/tablet), membuka game, menjalankan mapper, dan mengedit tombol. Mesin mapping tetap di Python repo ini dan dipanggil apa adanya.
 

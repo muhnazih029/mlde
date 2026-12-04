@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Shell syntax check
+        run: bash -n mlde tui/mlde tui/lib/*.sh
+
+      - name: Python compile check
+        run: python3 -m py_compile *.py tests/*.py
+
+      - name: Phone Web UI JS syntax check
+        run: |
+          python3 -c '
+          from phone_touch_server import PhoneTouchServer
+          from config import DEFAULT_PROFILE
+          from scrcpy_client import TouchMux
+          class DummySink:
+              width = 1366
+              height = 614
+              def send_touch(self, *a): pass
+          html = PhoneTouchServer(TouchMux(DummySink()), DEFAULT_PROFILE).render_html().decode()
+          js = html.split("<script>")[1].split("</script>")[0]
+          open("/tmp/phone_ui.js", "w").write(js)
+          '
+          node --check /tmp/phone_ui.js
+
+      - name: Run unit tests
+        run: python3 -m unittest discover -s tests -v

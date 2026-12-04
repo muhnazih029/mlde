@@ -17,6 +17,7 @@ ctl_menu() {
             ui_row keyboard "Keyboard" "always mapped while the mapper runs · $kbd"
             ui_row gamepad "Gamepad" "stick + buttons · calibrate · test"
             ui_row phone "Phone" "touch controller in the phone browser"
+            ui_row restart "Restart controller" "restart mapper only (keep Waydroid/MLBB running)"
             ui_row cal "Calibrate" "HUD · gamepad · keyboard — full or selective"
             ui_row back "Back" ""
         } | ui_menu "mlde › controller" "") || {
@@ -28,6 +29,7 @@ ctl_menu() {
             keyboard) ctl_keyboard ;;
             gamepad) ctl_gamepad ;;
             phone) ctl_phone ;;
+            restart) ctl_restart "$id" ;;
             cal) calibration_menu "$id" ;;
             back | "") return 0 ;;
         esac
@@ -149,6 +151,7 @@ ctl_phone() {
         MLDE_QQUIT=1
         sel=$({
             ui_row start "Start phone controller" "mlbb-mapper --phone with the active profile"
+            ui_row restart "Restart phone controller" "restart mapper only (keep Waydroid/MLBB running)"
             ui_row sync "Sync USB Phone" "re-attach adb reverse on new/swapped USB phone"
             ui_row url "Show URL" "USB reverse and LAN addresses"
             ui_row stop "Stop phone controller" "stop only the phone server"
@@ -161,6 +164,7 @@ ctl_phone() {
         MLDE_QQUIT=0
         case ${sel%%$'\t'*} in
             start) ctl_phone_start "$id" ;;
+            restart) ctl_restart "$id" ;;
             sync) ctl_phone_sync ;;
             url) ctl_phone_url ;;
             stop) ctl_phone_stop ;;
@@ -168,6 +172,13 @@ ctl_phone() {
             back | "") return 0 ;;
         esac
     done
+}
+
+ctl_restart() {
+    local id=${1:-$(prof_active_id)}
+    mapper_stop
+    mapper_open "$id" "$(prof_mode "$id")"
+    ui_pause
 }
 
 ctl_phone_start() {

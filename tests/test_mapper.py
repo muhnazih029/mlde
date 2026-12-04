@@ -360,6 +360,8 @@ class TestMobaMapper(unittest.TestCase):
         self.assertIn("syncBtn", html)
         self.assertIn("active_item", html)
         self.assertIn("quick_chat", html)
+        self.assertIn("menuModal", html)
+        self.assertIn("menuBtn", html)
         self.assertEqual(parse_save_hud_command("save,basic_attack,0.85,0.82"), ("hud", "basic_attack", 0.85, 0.82))
         self.assertEqual(parse_save_hud_command("save_phone,skill1,0.71,0.82"), ("phone_hud", "skill1", 0.71, 0.82))
         self.assertIsNone(parse_save_hud_command("save,,0.5,0.5"))

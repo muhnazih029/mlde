@@ -93,35 +93,71 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   .btn-small { font-size: 9px; border-color: rgba(255,255,255,0.14); color: rgba(255,255,255,0.32); }
   .editable { pointer-events: auto !important; border-color: rgba(56,189,248,0.85) !important; }
   #bar {
-    position: fixed; top: 5px; left: 50%; transform: translateX(-50%);
-    z-index: 20; display: flex; gap: 6px; align-items: center;
-    background: rgba(18,18,18,0.86); border: 1px solid #333;
+    position: fixed; top: 4px; left: 50%; transform: translateX(-50%);
+    z-index: 20; display: flex; gap: 5px; align-items: center;
+    background: rgba(18,18,18,0.72); border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 2px 7px; font-size: 11px;
+  }
+  #bar button, #menuModal button {
+    background: #1f2937; color: #e5e7eb; border: 1px solid #374151;
     border-radius: 999px; padding: 3px 9px; font-size: 11px;
   }
-  #bar button {
-    background: #1f2937; color: #e5e7eb; border: 1px solid #374151;
-    border-radius: 999px; padding: 2px 8px; font-size: 11px;
+  #bar button.active, #menuModal button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  #menuModal {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.62);
   }
-  #bar button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  #menuCard {
+    background: #111827; border: 1px solid #374151; border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 9px;
+    min-width: 260px; max-width: 92vw;
+  }
+  .menu-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .menu-lbl { color: #9ca3af; font-size: 10px; width: 48px; }
   .ok { color: #4ade80; }
   .bad { color: #f87171; }
-  #status { cursor: pointer; user-select: none; }
+  #status { cursor: pointer; user-select: none; font-size: 11px; }
 </style>
 </head>
 <body>
 <div id="bar">
-  <span id="status" class="bad" title="Tap untuk upload/hapus gambar background">Connecting...</span>
-  <input id="bgInput" type="file" accept="image/*" style="display:none">
-  <button id="fsBtn" type="button">Fullscreen</button>
-  <button id="fitBtn" type="button" class="active">Full HP</button>
-  <button id="sk2Btn" type="button">2S</button>
-  <button id="sk3Btn" type="button" class="active">3S</button>
-  <button id="sk4Btn" type="button">4S</button>
-  <button id="syncBtn" type="button">Sync</button>
-  <button id="refreshBtn" type="button">Refresh</button>
+  <span id="miniDot" class="bad">●</span>
+  <span id="miniInfo" style="color:#d1d5db;font-size:10px">3S</span>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
-  <button id="editBtn" type="button">Geser</button>
-  <button id="resetBtn" type="button" style="display:none">Reset</button>
+  <button id="doneEditBtn" type="button" class="active" style="display:none">Selesai</button>
+  <button id="menuBtn" type="button">⚙ Menu</button>
+</div>
+<div id="menuModal">
+  <div id="menuCard">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <span id="status" class="bad" title="Tap untuk upload/hapus gambar background">Connecting...</span>
+      <button id="closeMenuBtn" type="button">✕</button>
+    </div>
+    <input id="bgInput" type="file" accept="image/*" style="display:none">
+    <div class="menu-row">
+      <span class="menu-lbl">Skill</span>
+      <button id="sk2Btn" type="button">2S</button>
+      <button id="sk3Btn" type="button" class="active">3S</button>
+      <button id="sk4Btn" type="button">4S</button>
+    </div>
+    <div class="menu-row">
+      <span class="menu-lbl">Layar</span>
+      <button id="fsBtn" type="button">Fullscreen</button>
+      <button id="fitBtn" type="button" class="active">Full HP</button>
+    </div>
+    <div class="menu-row">
+      <span class="menu-lbl">Tombol</span>
+      <button id="editBtn" type="button">Geser</button>
+      <button id="resetBtn" type="button">Reset</button>
+    </div>
+    <div class="menu-row">
+      <span class="menu-lbl">USB</span>
+      <button id="syncBtn" type="button">Sync</button>
+      <button id="refreshBtn" type="button">Refresh</button>
+      <button id="bgBtn" type="button">Upload BG</button>
+    </div>
+  </div>
 </div>
 <div id="wrap"><div id="pad"></div></div>
 <script>
@@ -160,6 +196,13 @@ function getActiveHudPos(key) {
 
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
+const miniDot = document.getElementById("miniDot");
+const miniInfo = document.getElementById("miniInfo");
+const menuModal = document.getElementById("menuModal");
+const menuBtn = document.getElementById("menuBtn");
+const closeMenuBtn = document.getElementById("closeMenuBtn");
+const doneEditBtn = document.getElementById("doneEditBtn");
+const bgBtn = document.getElementById("bgBtn");
 const fsBtn = document.getElementById("fsBtn");
 const fitBtn = document.getElementById("fitBtn");
 const sk2Btn = document.getElementById("sk2Btn");
@@ -180,8 +223,37 @@ function updateSkillButtons() {
   sk2Btn.classList.toggle("active", skillCount === 2);
   sk3Btn.classList.toggle("active", skillCount === 3);
   sk4Btn.classList.toggle("active", skillCount === 4);
+  miniInfo.textContent = skillCount + "S" + (lastLatencyMs !== null ? (" · " + lastLatencyMs + "ms") : "");
 }
 updateSkillButtons();
+
+menuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  menuModal.style.display = "flex";
+});
+closeMenuBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  menuModal.style.display = "none";
+});
+menuModal.addEventListener("click", (e) => {
+  if (e.target === menuModal) menuModal.style.display = "none";
+});
+bgBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  if (customBgUrl) {
+    clearCustomBg();
+  } else {
+    bgInput.click();
+  }
+});
+doneEditBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  editMode = false;
+  editBtn.classList.remove("active");
+  editBtn.textContent = "Geser";
+  doneEditBtn.style.display = "none";
+  renderGuides();
+});
 
 function setSkillCount(n) {
   skillCount = n;
@@ -340,31 +412,33 @@ function renderShopModal() {
 function renderGuides() {
   pad.innerHTML = "";
   modalBtn.style.display = shopModalOpen ? "inline-block" : "none";
-  resetBtn.style.display = editMode ? "inline-block" : "none";
+  doneEditBtn.style.display = editMode ? "inline-block" : "none";
 
   if (shopModalOpen) {
     renderShopModal();
     return;
   }
 
+  const skSz = (skillCount === 4) ? 50 : 62;
+  const upSz = (skillCount === 4) ? 25 : 30;
   const labels = {
     joystick_center: ["MOVE<br><span style='font-size:8px'>(bebas kiri)</span>", 144, 144, "btn-move"],
     basic_attack: ["ATK", 72, 72, ""],
     minion_attack: ["MIN", 48, 48, ""],
     turret_attack: ["TUR", 48, 48, ""],
-    skill1: ["S1", 62, 62, ""],
-    skill2: ["S2", 62, 62, ""],
-    skill3: ["S3", 62, 62, ""],
-    skill4: ["S4", 62, 62, ""],
+    skill1: ["S1", skSz, skSz, ""],
+    skill2: ["S2", skSz, skSz, ""],
+    skill3: ["S3", skSz, skSz, ""],
+    skill4: ["S4", skSz, skSz, ""],
     spell: ["SPL", 46, 46, ""],
     active_item: ["ACT", 40, 40, ""],
     cancel_cast: ["BATAL", 70, 70, "btn-cancel"],
     recall: ["RCL", 40, 40, ""],
     regen: ["REG", 40, 40, ""],
-    upgrade1: ["+1", 30, 30, "btn-small"],
-    upgrade2: ["+2", 30, 30, "btn-small"],
-    upgrade3: ["+3", 30, 30, "btn-small"],
-    upgrade4: ["+4", 30, 30, "btn-small"],
+    upgrade1: ["+1", upSz, upSz, "btn-small"],
+    upgrade2: ["+2", upSz, upSz, "btn-small"],
+    upgrade3: ["+3", upSz, upSz, "btn-small"],
+    upgrade4: ["+4", upSz, upSz, "btn-small"],
     shop: ["SHOP", 42, 42, ""],
     quick_buy1: ["QB1", 38, 38, "btn-small"],
     scoreboard: ["TAB", 38, 38, ""],
@@ -419,6 +493,7 @@ editBtn.addEventListener("click", (e) => {
   editMode = !editMode;
   editBtn.classList.toggle("active", editMode);
   editBtn.textContent = editMode ? "Selesai" : "Geser";
+  if (editMode) menuModal.style.display = "none";
   renderGuides();
 });
 
@@ -502,6 +577,8 @@ function findAnchor(clientX, clientY) {
   if (!HAS_PHONE_HUD) return null;
   const r = pad.getBoundingClientRect();
   const base = Math.max(1, r.height);
+  const skRad = (skillCount === 4) ? 0.072 : 0.085;
+  const upRad = (skillCount === 4) ? 0.036 : 0.040;
   const checks = shopModalOpen
     ? [
         ["shop_close", 0.08],
@@ -514,20 +591,20 @@ function findAnchor(clientX, clientY) {
     : [
         ["joystick_center", 0.19],
         ["basic_attack", 0.092],
-        ["skill1", 0.085],
-        ["skill2", 0.085],
-        ["skill3", 0.085],
-        ["skill4", 0.085],
+        ["skill1", skRad],
+        ["skill2", skRad],
+        ["skill3", skRad],
+        ["skill4", skRad],
         ["spell", 0.068],
         ["active_item", 0.062],
         ["minion_attack", 0.068],
         ["turret_attack", 0.068],
         ["recall", 0.062],
         ["regen", 0.062],
-        ["upgrade1", 0.040],
-        ["upgrade2", 0.040],
-        ["upgrade3", 0.040],
-        ["upgrade4", 0.040],
+        ["upgrade1", upRad],
+        ["upgrade2", upRad],
+        ["upgrade3", upRad],
+        ["upgrade4", upRad],
         ["shop", 0.068],
         ["quick_buy1", 0.068],
         ["scoreboard", 0.068],
@@ -617,6 +694,9 @@ function updateStatusText() {
   const bgTag = customBgUrl ? " [BG✕]" : "";
   statusEl.textContent = "USB Ready (" + CFG.width + "x" + CFG.height + ")" + msText + bgTag;
   statusEl.className = "ok";
+  miniDot.className = "ok";
+  miniInfo.textContent = skillCount + "S" + msText;
+  bgBtn.textContent = customBgUrl ? "Hapus BG" : "Upload BG";
 }
 
 function connectWS() {

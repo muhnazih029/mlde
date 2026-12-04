@@ -387,35 +387,45 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
 
 function renderShopModal() {
   const hud = activeHudMap();
-  const closePos = hud.shop_close || [0.860, 0.108];
-  const buyPos = hud.shop_buy || [0.825, 0.895];
+  const closePos = hud.shop_close || [0.858, 0.108];
+  const buyPos = hud.shop_buy || [0.822, 0.892];
   const prioPos = hud.shop_prio || [0.835, 0.205];
-  const itemPos = hud.shop_item || [0.285, 0.215];
-  const sellPos = hud.shop_sell || [0.615, 0.895];
-  const sellSlotPos = hud.shop_sell_slot || [0.240, 0.880];
-  addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
+  const itemPos = hud.shop_item || [0.252, 0.215];
+  const sellPos = hud.shop_sell || [0.595, 0.892];
+  const sellSlotPos = hud.shop_sell_slot || [0.238, 0.880];
+  addGuideEl("", "", 0.495, 0.495, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
+
+  addGuideEl("", "ALL", 0.265, 0.098, 56, 22, "btn-shop-slot");
+  addGuideEl("", "SIMPLE", 0.365, 0.098, 56, 22, "btn-shop-slot");
+  addGuideEl("", "BUILDS", 0.555, 0.105, 52, 22, "btn-shop-slot");
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
   cats.forEach((c, idx) => {
-    addGuideEl("", c, 0.155, 0.165 + idx * 0.095, 34, 34, "btn-shop-slot");
+    addGuideEl("", c, 0.156, 0.175 + idx * 0.096, 44, 28, "btn-shop-slot");
+  });
+  addGuideEl("", "BUILDS", 0.156, 0.855, 56, 24, "btn-shop-slot");
+  addGuideEl("", "REORD", 0.156, 0.915, 56, 24, "btn-shop-slot");
+
+  const rowYs = [0.215, 0.382, 0.548, 0.755];
+  rowYs.forEach((ry) => {
+    addGuideEl("", "•", 0.252, ry, 44, 44, "btn-shop-slot");
+    addGuideEl("", "•", 0.398, ry, 44, 44, "btn-shop-slot");
   });
 
-  for (let r = 0; r < 2; r++) {
-    for (let col = 0; col < 2; col++) {
-      addGuideEl("", "•", 0.285 + col * 0.135, 0.215 + r * 0.175, 44, 44, "btn-shop-slot");
-    }
-  }
+  addGuideEl("", "TOP", 0.728, 0.220, 38, 38, "btn-shop-slot");
+  addGuideEl("", "SUB1", 0.662, 0.375, 34, 34, "btn-shop-slot");
+  addGuideEl("", "SUB2", 0.785, 0.375, 34, 34, "btn-shop-slot");
 
   for (let i = 0; i < 6; i++) {
-    addGuideEl("", "•", 0.238 + i * 0.050, 0.880, 32, 32, "btn-shop-slot");
+    addGuideEl("", String(i + 1), 0.238 + i * 0.048, 0.880, 32, 32, "btn-shop-slot");
   }
 
-  addGuideEl("shop_item", "ITEM", itemPos[0], itemPos[1], 54, 54, "btn-modal-buy");
-  addGuideEl("shop_sell_slot", "SLOT", sellSlotPos[0], sellSlotPos[1], 38, 38, "btn-modal-buy");
-  addGuideEl("shop_sell", "SELL", sellPos[0], sellPos[1], 92, 40, "btn-modal-buy");
-  addGuideEl("shop_prio", "PRIO", prioPos[0], prioPos[1], 88, 34, "btn-modal-buy");
-  addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 106, 44, "btn-modal-buy");
-  addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 66, 42, "btn-modal-close");
+  addGuideEl("shop_item", "ITEM", itemPos[0], itemPos[1], 48, 48, "btn-modal-buy");
+  addGuideEl("shop_sell_slot", "SLOT", sellSlotPos[0], sellSlotPos[1], 36, 36, "btn-modal-buy");
+  addGuideEl("shop_sell", "SELL", sellPos[0], sellPos[1], 88, 36, "btn-modal-buy");
+  addGuideEl("shop_prio", "PRIO", prioPos[0], prioPos[1], 84, 32, "btn-modal-buy");
+  addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 102, 42, "btn-modal-buy");
+  addGuideEl("shop_close", "CLOSE [X]", closePos[0], closePos[1], 52, 38, "btn-modal-close");
 }
 
 function renderGuides() {
@@ -431,7 +441,7 @@ function renderGuides() {
   const skSz = (skillCount === 4) ? 50 : 62;
   const upSz = (skillCount === 4) ? 25 : 30;
   const labels = {
-    joystick_center: ["MOVE<br><span style='font-size:8px'>(bebas kiri)</span>", 144, 144, "btn-move"],
+    joystick_center: ["MOVE", 144, 144, "btn-move"],
     basic_attack: ["ATK", 72, 72, ""],
     minion_attack: ["MIN", 48, 48, ""],
     turret_attack: ["TUR", 48, 48, ""],

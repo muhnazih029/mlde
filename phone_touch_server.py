@@ -221,6 +221,11 @@ function isSkillKeyEnabled(k) {
   return true;
 }
 
+let ws = null;
+let lastPingSent = 0;
+let lastLatencyMs = null;
+let pingTimer = null;
+
 function updateSkillButtons() {
   sk2Btn.classList.toggle("active", skillCount === 2);
   sk3Btn.classList.toggle("active", skillCount === 3);
@@ -539,10 +544,6 @@ fsBtn.addEventListener("click", async (e) => {
   } catch (_) {}
 });
 
-let ws = null;
-let lastPingSent = 0;
-let lastLatencyMs = null;
-let pingTimer = null;
 const slots = new Map();
 const anchors = new Map();
 const lastMoveAt = new Map();

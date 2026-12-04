@@ -24,14 +24,11 @@ TUI berjalan di terminal yang sedang dipakai (butuh `fzf` + `jq`, tanpa Python/N
 
 | Menu | Isi |
 |---|---|
-| **Play** | pilih profil → set `wm size` → buka MLBB → float window → jalankan mapper |
-| **Stream** | Sunshine host: start, stop, port, info Artemis |
-| **Performance** | load, animasi Android, show touches, force stop, battery |
-| **Controller** | Keyboard / Gamepad / Phone / **Calibrate** — status, bindings, kalibrasi |
-| **Mapper** | buka `mlbb-tui`, test input, ASCII map, keybind data |
-| **Profiles** | kelola profil phone/tablet: label, `wm size`, mode, config JSON |
-| **System** | float window, adb, restart Waydroid, logcat, log |
-| **Doctor** | cek dependency dan service |
+| **Play** | pilih profil → start Waydroid → `waydroid app launch` MLBB → set `wm size` → float Niri → jalankan mapper |
+| **Controller** | Keyboard / Gamepad / Phone (`--phone`, `Sync USB Phone`) / **Restart controller** / **Calibrate** |
+| **Profiles** | kelola profil phone/tablet: label, `wm size`, mode (`all`/`phone`/`mapper`/`tui`), config JSON |
+| **System** | float window, **Reset Waydroid size**, adb connect/disconnect, restart Waydroid, logs |
+| **Doctor** | cek dependency (`fzf`, `jq`, `waydroid`, `adb`, `mlbb-mapper`, `niri`) |
 
 ### Profil
 
@@ -45,9 +42,17 @@ Dua profil awal:
 Registry-nya ada di `~/.config/waydroid-mlbb-mapper/mlde-profiles.json` (di-seed dari `tui/data/profiles.json`). Bisa tambah profil dari config JSON lain, duplicate, edit ukuran/mode, dan hapus dari registry tanpa menghapus file config.
 
 Mode per profil:
-- `tui` — dashboard `mlbb-tui` (keyboard + gamepad + phone sekaligus)
-- `mapper` — keyboard + gamepad saja
-- `phone` — phone touch controller saja (`--phone`)
+- `all` *(default)* — `--with-phone`: **Gamepad + Keyboard/Mouse + Phone Web Controller** (`:8765`) menyala sekaligus
+- `phone` — Phone touch controller saja (`--phone`)
+- `mapper` — Keyboard + gamepad saja
+- `tui` — dashboard legacy `mlbb-tui` (Python curses)
+
+### Phone Web Controller (`:8765`)
+- **Pill ringkas di atas:** indikator koneksi + mode skill (`2S`/`3S`/`4S`), tombol **`⛶`** (Fullscreen 1-tap), dan **`⚙ Menu`**.
+- **Mode `2S | 3S | 4S`:** posisi & ukuran tombol tersimpan terpisah per jumlah skill (`skill_huds`), termasuk ukuran lebih kecil untuk `4S` dan tombol `Reset` per mode.
+- **Shop Overlay:** tap `SHOP` membuka layout Shop dengan mapping proporsional (`shop_area`), tombol `SELL`/`PRIO`/`BUY`/`CLOSE [X]`, dan tap di luar kotak Shop otomatis memicu `shop_close`.
+- **Upload Background Lokal & Sync:** tap `USB Ready` / `Upload BG` untuk pasang screenshot HP sebagai panduan saat mode **Geser**, dan `Sync` / `Sync USB Phone` untuk pasang ulang `adb reverse` saat ganti HP tanpa restart game.
+- **ADB Aman:** `status_adb` dan `adb_run` hanya menargetkan IP Waydroid (`192.168.240.*:5555`) sehingga HP USB asli tidak pernah terkena `wm size` atau `am force-stop`.
 
 ### Play per sumber input
 

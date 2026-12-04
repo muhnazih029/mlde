@@ -127,7 +127,6 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   <span id="miniDot" class="bad">●</span>
   <span id="miniInfo" style="color:#d1d5db;font-size:10px">3S</span>
   <button id="fsBtn" type="button">⛶</button>
-  <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="doneEditBtn" type="button" class="active" style="display:none">Selesai</button>
   <button id="menuBtn" type="button">⚙ Menu</button>
 </div>
@@ -280,7 +279,6 @@ syncBtn.addEventListener("click", async (e) => {
   try { await fetch("/sync", { method: "POST" }); } catch (_) {}
   location.reload();
 });
-const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
 const resetBtn = document.getElementById("resetBtn");
 const bgInput = document.getElementById("bgInput");
@@ -390,9 +388,7 @@ function renderShopModal() {
   const closePos = hud.shop_close || [0.858, 0.108];
   const buyPos = hud.shop_buy || [0.822, 0.892];
   const prioPos = hud.shop_prio || [0.835, 0.205];
-  const itemPos = hud.shop_item || [0.252, 0.215];
   const sellPos = hud.shop_sell || [0.595, 0.892];
-  const sellSlotPos = hud.shop_sell_slot || [0.238, 0.880];
   addGuideEl("", "", 0.495, 0.495, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
   addGuideEl("", "ALL", 0.265, 0.098, 56, 22, "btn-shop-slot");
@@ -420,8 +416,6 @@ function renderShopModal() {
     addGuideEl("", String(i + 1), 0.238 + i * 0.048, 0.880, 32, 32, "btn-shop-slot");
   }
 
-  addGuideEl("shop_item", "ITEM", itemPos[0], itemPos[1], 48, 48, "btn-modal-buy");
-  addGuideEl("shop_sell_slot", "SLOT", sellSlotPos[0], sellSlotPos[1], 36, 36, "btn-modal-buy");
   addGuideEl("shop_sell", "SELL", sellPos[0], sellPos[1], 88, 36, "btn-modal-buy");
   addGuideEl("shop_prio", "PRIO", prioPos[0], prioPos[1], 84, 32, "btn-modal-buy");
   addGuideEl("shop_buy", "BUY", buyPos[0], buyPos[1], 102, 42, "btn-modal-buy");
@@ -430,7 +424,6 @@ function renderShopModal() {
 
 function renderGuides() {
   pad.innerHTML = "";
-  modalBtn.style.display = shopModalOpen ? "inline-block" : "none";
   doneEditBtn.style.display = editMode ? "inline-block" : "none";
 
   if (shopModalOpen) {
@@ -499,12 +492,6 @@ fitBtn.addEventListener("click", (e) => {
 refreshBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   location.reload();
-});
-
-modalBtn.addEventListener("click", (e) => {
-  e.stopPropagation();
-  shopModalOpen = false;
-  renderGuides();
 });
 
 editBtn.addEventListener("click", (e) => {
@@ -600,8 +587,6 @@ function findAnchor(clientX, clientY) {
         ["shop_buy", 0.10],
         ["shop_prio", 0.09],
         ["shop_sell", 0.09],
-        ["shop_item", 0.08],
-        ["shop_sell_slot", 0.07],
       ]
     : [
         ["joystick_center", 0.19],
@@ -663,7 +648,7 @@ function findAnchor(clientX, clientY) {
       const ty = Math.max(0, Math.min(1, tBox.yMin + v * (tBox.yMax - tBox.yMin)));
       return { key: "shop_area", phonePos: [nx, ny], targetPos: [tx, ty] };
     }
-    return null;
+    return { key: "shop_outside_close", phonePos: [nx, ny], targetPos: CFG.hud.shop_close || [0.915, 0.085] };
   }
   if (nx > 0.48 && ny > 0.50) {
     return { key: "camera_pan", phonePos: [nx, ny], targetPos: [0.70, 0.40] };

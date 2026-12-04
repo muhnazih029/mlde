@@ -93,14 +93,16 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   .btn-small { font-size: 9px; border-color: rgba(255,255,255,0.14); color: rgba(255,255,255,0.32); }
   .editable { pointer-events: auto !important; border-color: rgba(56,189,248,0.85) !important; }
   #bar {
-    position: fixed; top: 4px; left: 50%; transform: translateX(-50%);
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
     z-index: 20; display: flex; gap: 5px; align-items: center;
-    background: rgba(18,18,18,0.72); border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 999px; padding: 2px 7px; font-size: 11px;
+    background: rgba(18,18,18,0.78); border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 999px; padding: 3px 8px; font-size: 11px;
+    touch-action: manipulation;
   }
   #bar button, #menuModal button {
     background: #1f2937; color: #e5e7eb; border: 1px solid #374151;
-    border-radius: 999px; padding: 3px 9px; font-size: 11px;
+    border-radius: 999px; padding: 5px 11px; font-size: 11px;
+    touch-action: manipulation; cursor: pointer;
   }
   #bar button.active, #menuModal button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
   #menuModal {
@@ -124,6 +126,7 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
 <div id="bar">
   <span id="miniDot" class="bad">●</span>
   <span id="miniInfo" style="color:#d1d5db;font-size:10px">3S</span>
+  <button id="fsBtn" type="button">⛶</button>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="doneEditBtn" type="button" class="active" style="display:none">Selesai</button>
   <button id="menuBtn" type="button">⚙ Menu</button>
@@ -143,7 +146,6 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
     <div class="menu-row">
       <span class="menu-lbl">Layar</span>
-      <button id="fsBtn" type="button">Fullscreen</button>
       <button id="fitBtn" type="button" class="active">Full HP</button>
     </div>
     <div class="menu-row">
@@ -227,6 +229,8 @@ function updateSkillButtons() {
 }
 updateSkillButtons();
 
+document.getElementById("bar").addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
+menuModal.addEventListener("touchstart", (e) => { e.stopPropagation(); }, { passive: true });
 menuBtn.addEventListener("click", (e) => {
   e.stopPropagation();
   menuModal.style.display = "flex";

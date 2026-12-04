@@ -107,8 +107,6 @@ run_doctor() {
     check "waydroid session running" "waydroid status | grep -q 'Session:.*RUNNING'"
     check "adb binary" "[[ -x $MLDE_ADB ]]"
     check "niri available" "command -v niri"
-    check "sunshine installed" "command -v sunshine"
-    check "sunshine config" "[[ -f $MLDE_SUNSHINE_CONF ]]"
     check "keybind layout file" "kb_layout_file"
     printf '\n' >&2
     if ((fail == 0)); then
@@ -171,7 +169,7 @@ preview_item() {
             ;;
         doctor)
             printf '%stools%s\n' "$C_ACCENT" "$C_RESET"
-            for t in fzf jq mlbb-mapper mlbb-calibrate mlbb-tui waydroid adb antimicrox sunshine niri; do
+            for t in fzf jq mlbb-mapper mlbb-calibrate mlbb-tui waydroid adb niri; do
                 if command -v "$t" >/dev/null 2>&1; then
                     printf '  %s●%s %s\n' "$C_OK" "$C_RESET" "$t"
                 else

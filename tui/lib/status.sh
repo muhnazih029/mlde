@@ -25,7 +25,6 @@ local_ip() {
 
 status_refresh() {
     status_waydroid
-    status_sunshine
     status_pad
     status_adb
     status_mapper

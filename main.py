@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import logging
 import signal
 import sys
@@ -55,6 +56,36 @@ def _run_raw_stick_debug() -> int:
     return 0
 
 
+async def _watch_phone_adb_reverse(
+    port: int,
+    waydroid_serial: str,
+    stop_event: asyncio.Event,
+    interval_s: float = 3.0,
+    initial_phones: list[str] | tuple[str, ...] = (),
+) -> None:
+    """Periodically attach `adb reverse` so USB phones plugged in later work automatically."""
+    known = set(initial_phones)
+    while not stop_event.is_set():
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval_s)
+            return
+        except asyncio.TimeoutError:
+            pass
+        try:
+            phones = await asyncio.to_thread(setup_phone_adb_reverse, port, waydroid_serial)
+        except Exception as exc:
+            logging.debug("adb reverse poll failed: %s", exc)
+            continue
+        new_phones = [p for p in phones if p not in known]
+        if new_phones:
+            print(
+                f"- HP USB terdeteksi ({', '.join(new_phones)}) -> adb reverse aktif! "
+                f"Buka di browser HP: http://127.0.0.1:{port}",
+                flush=True,
+            )
+        known = set(phones)
+
+
 def _run_phone_mode(
     touch: TouchMux,
     profile: dict,
@@ -63,8 +94,6 @@ def _run_phone_mode(
     client: ScrcpyTouchClient | StdoutSink,
     config_path: Path = DEFAULT_CONFIG_PATH,
 ) -> int:
-    import asyncio
-
     phones = setup_phone_adb_reverse(port, waydroid_serial) if not isinstance(client, StdoutSink) else []
     ips = get_local_ipv4s()
     print(f"Phone Multi-Touch Controller aktif ({touch.width}x{touch.height})!")
@@ -72,7 +101,7 @@ def _run_phone_mode(
         print(f"- HP USB terdeteksi ({', '.join(phones)}) -> adb reverse aktif!")
         print(f"  Buka di browser HP:  http://127.0.0.1:{port}")
     else:
-        print(f"- Untuk kabel USB via adb reverse: aktifkan USB Debugging di HP lalu jalankan ulang.")
+        print(f"- Untuk kabel USB via adb reverse: aktifkan USB Debugging di HP (bisa dicolok kapan saja).")
     if ips:
         print("- Atau via USB Tethering / LAN, buka di browser HP:")
         for item in ips:
@@ -90,7 +119,19 @@ def _run_phone_mode(
                 loop.add_signal_handler(sig, stop_event.set)
             except NotImplementedError:
                 pass
-        await server.serve(stop_event=stop_event)
+        adb_watcher = (
+            asyncio.create_task(
+                _watch_phone_adb_reverse(port, waydroid_serial, stop_event, initial_phones=phones)
+            )
+            if not isinstance(client, StdoutSink)
+            else None
+        )
+        try:
+            await server.serve(stop_event=stop_event)
+        finally:
+            if adb_watcher is not None:
+                adb_watcher.cancel()
+                await asyncio.gather(adb_watcher, return_exceptions=True)
 
     try:
         asyncio.run(_runner())
@@ -210,7 +251,6 @@ def main() -> int:
 
     phone_stop = None
     if args.with_phone:
-        import asyncio
         import threading
 
         phones = setup_phone_adb_reverse(args.phone_port, serial) if not isinstance(client, StdoutSink) else []
@@ -228,10 +268,25 @@ def main() -> int:
                     stop_ev.set()
 
                 watcher = asyncio.create_task(_watch())
+                adb_watcher = (
+                    asyncio.create_task(
+                        _watch_phone_adb_reverse(
+                            args.phone_port,
+                            serial,
+                            stop_ev,
+                            initial_phones=phones,
+                        )
+                    )
+                    if not isinstance(client, StdoutSink)
+                    else None
+                )
                 try:
                     await phone_server.serve(stop_event=stop_ev)
                 finally:
                     watcher.cancel()
+                    if adb_watcher is not None:
+                        adb_watcher.cancel()
+                        await asyncio.gather(adb_watcher, return_exceptions=True)
 
             asyncio.run(_bg_serve())
 

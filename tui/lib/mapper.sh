@@ -53,16 +53,20 @@ mapper_pids() {
 mapper_stop() {
     local pids i
     pids=$(mapper_pids)
-    [[ -n $pids ]] || return 0
-    # shellcheck disable=SC2086
-    kill $pids >/dev/null 2>&1 || true
-    for i in 1 2 3 4 5; do
-        sleep 0.4
-        [[ -z $(mapper_pids) ]] && return 0
-    done
-    pids=$(mapper_pids)
-    # shellcheck disable=SC2086
-    [[ -n $pids ]] && kill -9 $pids >/dev/null 2>&1 || true
+    if [[ -n $pids ]]; then
+        # shellcheck disable=SC2086
+        kill $pids >/dev/null 2>&1 || true
+        for i in 1 2 3 4 5; do
+            sleep 0.4
+            [[ -z $(mapper_pids) ]] && break
+        done
+        pids=$(mapper_pids)
+        # shellcheck disable=SC2086
+        [[ -n $pids ]] && kill -9 $pids >/dev/null 2>&1 || true
+    fi
+    if [[ -n ${MLDE_ADB:-} && ${ADB_DEV:-} == 192.168.240.*:* ]]; then
+        timeout 3 "$MLDE_ADB" -s "$ADB_DEV" forward --remove tcp:27183 >/dev/null 2>&1 || true
+    fi
     return 0
 }
 

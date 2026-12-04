@@ -149,6 +149,7 @@ ctl_phone() {
         MLDE_QQUIT=1
         sel=$({
             ui_row start "Start phone controller" "mlbb-mapper --phone with the active profile"
+            ui_row sync "Sync USB Phone" "re-attach adb reverse on new/swapped USB phone"
             ui_row url "Show URL" "USB reverse and LAN addresses"
             ui_row stop "Stop phone controller" "stop only the phone server"
             ui_row guide "Setup steps" "USB debugging / tethering + browser"
@@ -160,6 +161,7 @@ ctl_phone() {
         MLDE_QQUIT=0
         case ${sel%%$'\t'*} in
             start) ctl_phone_start "$id" ;;
+            sync) ctl_phone_sync ;;
             url) ctl_phone_url ;;
             stop) ctl_phone_stop ;;
             guide) ctl_phone_guide ;;
@@ -173,6 +175,34 @@ ctl_phone_start() {
     mapper_open "$id" phone
     ui_note "open the URL below in the phone browser, then tap Fullscreen"
     ui_note "phone: http://$(local_ip):$MLDE_PHONE_PORT   usb: http://127.0.0.1:$MLDE_PHONE_PORT"
+    ui_pause
+}
+
+ctl_phone_sync() {
+    ui_clear
+    ui_title "Sync USB Phone"
+    if [[ -z ${MLDE_ADB:-} ]]; then
+        ui_err "adb binary not found"
+        ui_pause
+        return 1
+    fi
+    local phones serial count=0
+    phones=$("$MLDE_ADB" devices 2>/dev/null | awk 'NR>1 && $2=="device" && $1 !~ /^192\.168\.240\./ {print $1}')
+    if [[ -z $phones ]]; then
+        ui_warn "tidak ada HP USB dengan USB Debugging aktif"
+        ui_pause
+        return 1
+    fi
+    while IFS= read -r serial; do
+        [[ -n $serial ]] || continue
+        if timeout 5 "$MLDE_ADB" -s "$serial" reverse "tcp:$MLDE_PHONE_PORT" "tcp:$MLDE_PHONE_PORT" >/dev/null 2>&1; then
+            ui_ok "adb reverse aktif untuk $serial -> http://127.0.0.1:$MLDE_PHONE_PORT"
+            count=$((count + 1))
+        else
+            ui_warn "gagal adb reverse untuk $serial"
+        fi
+    done <<<"$phones"
+    ((count > 0)) && ui_note "buka/refresh http://127.0.0.1:$MLDE_PHONE_PORT di browser HP"
     ui_pause
 }
 

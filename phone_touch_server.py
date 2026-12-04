@@ -114,6 +114,10 @@ PHONE_HTML_TEMPLATE = """<!DOCTYPE html>
   <input id="bgInput" type="file" accept="image/*" style="display:none">
   <button id="fsBtn" type="button">Fullscreen</button>
   <button id="fitBtn" type="button" class="active">Full HP</button>
+  <button id="sk2Btn" type="button">2S</button>
+  <button id="sk3Btn" type="button" class="active">3S</button>
+  <button id="sk4Btn" type="button">4S</button>
+  <button id="syncBtn" type="button">Sync</button>
   <button id="refreshBtn" type="button">Refresh</button>
   <button id="modalBtn" type="button" style="display:none">Tutup Shop</button>
   <button id="editBtn" type="button">Geser</button>
@@ -131,7 +135,43 @@ const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
 const fsBtn = document.getElementById("fsBtn");
 const fitBtn = document.getElementById("fitBtn");
+const sk2Btn = document.getElementById("sk2Btn");
+const sk3Btn = document.getElementById("sk3Btn");
+const sk4Btn = document.getElementById("sk4Btn");
+const syncBtn = document.getElementById("syncBtn");
 const refreshBtn = document.getElementById("refreshBtn");
+let skillCount = Number(localStorage.getItem("mlbb_skill_count") || "3");
+if (![2, 3, 4].includes(skillCount)) skillCount = 3;
+
+function isSkillKeyEnabled(k) {
+  if (k === "skill3" || k === "upgrade3") return skillCount >= 3;
+  if (k === "skill4" || k === "upgrade4") return skillCount >= 4;
+  return true;
+}
+
+function updateSkillButtons() {
+  sk2Btn.classList.toggle("active", skillCount === 2);
+  sk3Btn.classList.toggle("active", skillCount === 3);
+  sk4Btn.classList.toggle("active", skillCount === 4);
+}
+updateSkillButtons();
+
+function setSkillCount(n) {
+  skillCount = n;
+  localStorage.setItem("mlbb_skill_count", String(n));
+  updateSkillButtons();
+  renderGuides();
+}
+sk2Btn.addEventListener("click", (e) => { e.stopPropagation(); setSkillCount(2); });
+sk3Btn.addEventListener("click", (e) => { e.stopPropagation(); setSkillCount(3); });
+sk4Btn.addEventListener("click", (e) => { e.stopPropagation(); setSkillCount(4); });
+
+syncBtn.addEventListener("click", async (e) => {
+  e.stopPropagation();
+  syncBtn.textContent = "Sync...";
+  try { await fetch("/sync", { method: "POST" }); } catch (_) {}
+  location.reload();
+});
 const modalBtn = document.getElementById("modalBtn");
 const editBtn = document.getElementById("editBtn");
 const resetBtn = document.getElementById("resetBtn");
@@ -282,22 +322,30 @@ function renderGuides() {
     skill1: ["S1", 62, 62, ""],
     skill2: ["S2", 62, 62, ""],
     skill3: ["S3", 62, 62, ""],
+    skill4: ["S4", 62, 62, ""],
     spell: ["SPL", 46, 46, ""],
+    active_item: ["ACT", 40, 40, ""],
     cancel_cast: ["BATAL", 70, 70, "btn-cancel"],
     recall: ["RCL", 40, 40, ""],
     regen: ["REG", 40, 40, ""],
     upgrade1: ["+1", 30, 30, "btn-small"],
     upgrade2: ["+2", 30, 30, "btn-small"],
     upgrade3: ["+3", 30, 30, "btn-small"],
+    upgrade4: ["+4", 30, 30, "btn-small"],
     shop: ["SHOP", 42, 42, ""],
     quick_buy1: ["QB1", 38, 38, "btn-small"],
     scoreboard: ["TAB", 38, 38, ""],
     settings: ["SET", 38, 38, ""],
+    speaker: ["SPK", 32, 32, "btn-small"],
+    mic: ["MIC", 32, 32, "btn-small"],
     ping_attack: ["ATK!", 34, 34, "btn-small"],
     ping_retreat: ["RET!", 34, 34, "btn-small"],
     ping_gather: ["GTH!", 34, 34, "btn-small"],
+    chat: ["CHAT", 34, 34, "btn-small"],
+    quick_chat: ["QCH", 34, 34, "btn-small"],
   };
   for (const [k, pair] of Object.entries(VIEW_HUD)) {
+    if (!isSkillKeyEnabled(k)) continue;
     if (k === "minimap") {
       addGuideEl(k, "MAP", pair[0], pair[1], "15.5%", "36%", "btn-map", false);
       continue;
@@ -426,7 +474,9 @@ function findAnchor(clientX, clientY) {
         ["skill1", 0.085],
         ["skill2", 0.085],
         ["skill3", 0.085],
+        ["skill4", 0.085],
         ["spell", 0.068],
+        ["active_item", 0.062],
         ["minion_attack", 0.068],
         ["turret_attack", 0.068],
         ["recall", 0.062],
@@ -434,17 +484,23 @@ function findAnchor(clientX, clientY) {
         ["upgrade1", 0.040],
         ["upgrade2", 0.040],
         ["upgrade3", 0.040],
+        ["upgrade4", 0.040],
         ["shop", 0.068],
         ["quick_buy1", 0.068],
         ["scoreboard", 0.068],
         ["settings", 0.068],
+        ["speaker", 0.052],
+        ["mic", 0.052],
         ["ping_attack", 0.058],
         ["ping_retreat", 0.058],
         ["ping_gather", 0.058],
+        ["chat", 0.055],
+        ["quick_chat", 0.055],
       ];
   let best = null;
   let bestDist = Infinity;
   for (const [k, radFrac] of checks) {
+    if (!shopModalOpen && !isSkillKeyEnabled(k)) continue;
     const p = VIEW_HUD[k];
     const t = CFG.hud[k];
     if (!p || !t) continue;
@@ -463,8 +519,12 @@ function findAnchor(clientX, clientY) {
     if (nx >= SHOP_BOUNDS.xMin && nx <= SHOP_BOUNDS.xMax && ny >= SHOP_BOUNDS.yMin && ny <= SHOP_BOUNDS.yMax) {
       const u = (nx - 0.100) / (0.895 - 0.100);
       const v = (ny - 0.045) / (0.945 - 0.045);
-      const tx = Math.max(0, Math.min(1, 0.035 + u * (0.960 - 0.035)));
-      const ty = Math.max(0, Math.min(1, 0.195 + v * (0.916 - 0.195)));
+      const isWide = (CFG.width / Math.max(1, CFG.height)) >= 1.5;
+      const tBox = isWide
+        ? { xMin: 0.100, xMax: 0.895, yMin: 0.045, yMax: 0.945 }
+        : { xMin: 0.035, xMax: 0.960, yMin: 0.195, yMax: 0.916 };
+      const tx = Math.max(0, Math.min(1, tBox.xMin + u * (tBox.xMax - tBox.xMin)));
+      const ty = Math.max(0, Math.min(1, tBox.yMin + v * (tBox.yMax - tBox.yMin)));
       return { key: "shop_area", phonePos: [nx, ny], targetPos: [tx, ty] };
     }
     return null;
@@ -567,7 +627,7 @@ pad.addEventListener("touchstart", (e) => {
 
 function anchorTargetFromTouch(anc, clientX, clientY) {
   const r = pad.getBoundingClientRect();
-  const sens = (anc.key === "skill1" || anc.key === "skill2" || anc.key === "skill3" || anc.key === "spell") ? 0.85 : 1.0;
+  const sens = (anc.key === "skill1" || anc.key === "skill2" || anc.key === "skill3" || anc.key === "skill4" || anc.key === "spell") ? 0.85 : 1.0;
   const scaleY = sens / Math.max(1, r.height);
   const scaleX = scaleY * (CFG.height / CFG.width);
   const dx = (clientX - anc.startX) * scaleX;
@@ -819,6 +879,20 @@ class PhoneTouchServer:
             writer.write(resp)
             await writer.drain()
             await self._ws_loop(reader, writer)
+        elif path == "/sync":
+            serial = str(self.profile.get("adb_serial", "192.168.240.112:5555"))
+            phones = await asyncio.to_thread(setup_phone_adb_reverse, self.port, serial)
+            body = json.dumps({"phones": phones}).encode("utf-8")
+            resp = (
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: application/json\r\n"
+                f"Content-Length: {len(body)}\r\n"
+                "Cache-Control: no-store\r\n"
+                "Connection: close\r\n\r\n"
+            ).encode("ascii") + body
+            writer.write(resp)
+            await writer.drain()
+            writer.close()
         else:
             body = self.render_html()
             resp = (

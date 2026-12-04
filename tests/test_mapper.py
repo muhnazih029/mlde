@@ -37,7 +37,9 @@ from phone_touch_server import (  # noqa: E402
     PhoneTouchServer,
     compute_ws_accept,
     parse_reset_hud_command,
+    parse_reset_skill_hud_command,
     parse_save_hud_command,
+    parse_save_skill_hud_command,
     parse_touch_command,
 )
 from keyboard_wizard import apply_keyboard_binding, parse_kb_selection  # noqa: E402
@@ -363,6 +365,9 @@ class TestMobaMapper(unittest.TestCase):
         self.assertIsNone(parse_save_hud_command("save,,0.5,0.5"))
         self.assertEqual(parse_reset_hud_command('reset_hud,{"shop":[0.1,0.2]}'), ("hud", {"shop": [0.1, 0.2]}))
         self.assertEqual(parse_reset_hud_command('reset_phone_hud,{"shop":[0.9,0.1]}'), ("phone_hud", {"shop": [0.9, 0.1]}))
+        self.assertEqual(parse_save_skill_hud_command("save_skill,2,skill1,0.72,0.83"), ("2", "skill1", 0.72, 0.83))
+        self.assertIsNone(parse_save_skill_hud_command("save_skill,3,skill1,0.72,0.83"))
+        self.assertEqual(parse_reset_skill_hud_command('reset_skill,4,{"skill4":[0.7,0.89]}'), ("4", {"skill4": [0.7, 0.89]}))
 
         kb_steps = parse_kb_selection("6 7 skill3")
         self.assertEqual([t for _, t, _ in kb_steps], ["skill1", "skill2", "skill3"])

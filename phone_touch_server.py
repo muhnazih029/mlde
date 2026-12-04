@@ -129,7 +129,34 @@ const CFG = __CONFIG_JSON__;
 const HAS_PHONE_HUD = Boolean(CFG.phone_hud);
 const VIEW_HUD = CFG.phone_hud ? CFG.phone_hud : CFG.hud;
 const INITIAL_VIEW_HUD = JSON.parse(JSON.stringify(VIEW_HUD));
+const SKILL_HUDS = CFG.skill_huds || {};
+const INITIAL_SKILL_HUDS = JSON.parse(JSON.stringify(SKILL_HUDS));
 const SHOP_BOUNDS = { xMin: 0.09, xMax: 0.90, yMin: 0.04, yMax: 0.95 };
+
+function activeHudMap() {
+  if (skillCount === 2 || skillCount === 4) {
+    return Object.assign({}, VIEW_HUD, SKILL_HUDS[String(skillCount)] || {});
+  }
+  return VIEW_HUD;
+}
+
+function setActiveHudPos(key, pos) {
+  if (skillCount === 2 || skillCount === 4) {
+    const modeKey = String(skillCount);
+    if (!SKILL_HUDS[modeKey]) SKILL_HUDS[modeKey] = {};
+    SKILL_HUDS[modeKey][key] = pos;
+  } else {
+    VIEW_HUD[key] = pos;
+  }
+}
+
+function getActiveHudPos(key) {
+  if (skillCount === 2 || skillCount === 4) {
+    const modeMap = SKILL_HUDS[String(skillCount)] || {};
+    return modeMap[key] || VIEW_HUD[key];
+  }
+  return VIEW_HUD[key];
+}
 
 const pad = document.getElementById("pad");
 const statusEl = document.getElementById("status");
@@ -256,16 +283,21 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
       const r = pad.getBoundingClientRect();
       const px = Math.max(0, Math.min(1, (t.clientX - r.left) / Math.max(1, r.width)));
       const py = Math.max(0, Math.min(1, (t.clientY - r.top) / Math.max(1, r.height)));
-      VIEW_HUD[key] = [Number(px.toFixed(4)), Number(py.toFixed(4))];
+      setActiveHudPos(key, [Number(px.toFixed(4)), Number(py.toFixed(4))]);
       el.style.left = (px * 100) + "%";
       el.style.top = (py * 100) + "%";
     }, { passive: false });
     el.addEventListener("touchend", (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (ws && ws.readyState === WebSocket.OPEN && VIEW_HUD[key]) {
-        const prefix = HAS_PHONE_HUD ? "save_phone," : "save,";
-        ws.send(prefix + key + "," + VIEW_HUD[key][0] + "," + VIEW_HUD[key][1]);
+      const pos = getActiveHudPos(key);
+      if (ws && ws.readyState === WebSocket.OPEN && pos) {
+        if (skillCount === 2 || skillCount === 4) {
+          ws.send("save_skill," + skillCount + "," + key + "," + pos[0] + "," + pos[1]);
+        } else {
+          const prefix = HAS_PHONE_HUD ? "save_phone," : "save,";
+          ws.send(prefix + key + "," + pos[0] + "," + pos[1]);
+        }
       }
     }, { passive: false });
   }
@@ -273,12 +305,13 @@ function addGuideEl(key, txt, nx, ny, w, h, extraCls, unitPx = true) {
 }
 
 function renderShopModal() {
-  const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
-  const buyPos = VIEW_HUD.shop_buy || [0.825, 0.895];
-  const prioPos = VIEW_HUD.shop_prio || [0.835, 0.205];
-  const itemPos = VIEW_HUD.shop_item || [0.285, 0.215];
-  const sellPos = VIEW_HUD.shop_sell || [0.615, 0.895];
-  const sellSlotPos = VIEW_HUD.shop_sell_slot || [0.240, 0.880];
+  const hud = activeHudMap();
+  const closePos = hud.shop_close || [0.860, 0.108];
+  const buyPos = hud.shop_buy || [0.825, 0.895];
+  const prioPos = hud.shop_prio || [0.835, 0.205];
+  const itemPos = hud.shop_item || [0.285, 0.215];
+  const sellPos = hud.shop_sell || [0.615, 0.895];
+  const sellSlotPos = hud.shop_sell_slot || [0.240, 0.880];
   addGuideEl("", "", 0.50, 0.50, ((SHOP_BOUNDS.xMax - SHOP_BOUNDS.xMin) * 100) + "%", ((SHOP_BOUNDS.yMax - SHOP_BOUNDS.yMin) * 100) + "%", "btn-shop-box", false);
 
   const cats = ["REC", "ATK", "MAG", "DEF", "MOV", "JGL", "ROAM"];
@@ -344,7 +377,7 @@ function renderGuides() {
     chat: ["CHAT", 34, 34, "btn-small"],
     quick_chat: ["QCH", 34, 34, "btn-small"],
   };
-  for (const [k, pair] of Object.entries(VIEW_HUD)) {
+  for (const [k, pair] of Object.entries(activeHudMap())) {
     if (!isSkillKeyEnabled(k)) continue;
     if (k === "minimap") {
       addGuideEl(k, "MAP", pair[0], pair[1], "15.5%", "36%", "btn-map", false);
@@ -391,6 +424,16 @@ editBtn.addEventListener("click", (e) => {
 
 resetBtn.addEventListener("click", (e) => {
   e.stopPropagation();
+  if (skillCount === 2 || skillCount === 4) {
+    const modeKey = String(skillCount);
+    const snap = JSON.parse(JSON.stringify(INITIAL_SKILL_HUDS[modeKey] || {}));
+    SKILL_HUDS[modeKey] = snap;
+    renderGuides();
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send("reset_skill," + modeKey + "," + JSON.stringify(snap));
+    }
+    return;
+  }
   const snap = JSON.parse(JSON.stringify(INITIAL_VIEW_HUD));
   for (const k of Object.keys(snap)) VIEW_HUD[k] = snap[k];
   renderGuides();
@@ -497,11 +540,12 @@ function findAnchor(clientX, clientY) {
         ["chat", 0.055],
         ["quick_chat", 0.055],
       ];
+  const hudMap = activeHudMap();
   let best = null;
   let bestDist = Infinity;
   for (const [k, radFrac] of checks) {
     if (!shopModalOpen && !isSkillKeyEnabled(k)) continue;
-    const p = VIEW_HUD[k];
+    const p = hudMap[k];
     const t = CFG.hud[k];
     if (!p || !t) continue;
     const px = r.left + p[0] * r.width;
@@ -536,7 +580,7 @@ function findAnchor(clientX, clientY) {
 }
 
 function hitNorm(nx, ny, key, radiusNorm) {
-  const p = VIEW_HUD[key];
+  const p = getActiveHudPos(key);
   if (!p) return false;
   return Math.hypot(nx - p[0], ny - p[1]) <= radiusNorm;
 }
@@ -550,7 +594,7 @@ function maybeSwitchModal(nx, ny) {
     }
     return;
   }
-  const closePos = VIEW_HUD.shop_close || [0.860, 0.108];
+  const closePos = getActiveHudPos("shop_close") || [0.860, 0.108];
   const insideShop = (
     nx >= SHOP_BOUNDS.xMin && nx <= SHOP_BOUNDS.xMax &&
     ny >= SHOP_BOUNDS.yMin && ny <= SHOP_BOUNDS.yMax
@@ -781,6 +825,44 @@ def parse_reset_hud_command(msg: str) -> tuple[str, dict[str, list[float]]] | No
     return section, cleaned
 
 
+def parse_save_skill_hud_command(msg: str) -> tuple[str, str, float, float] | None:
+    parts = msg.strip().split(",")
+    if len(parts) != 5 or parts[0] != "save_skill":
+        return None
+    mode = parts[1].strip()
+    key = parts[2].strip()
+    if mode not in ("2", "4") or not key:
+        return None
+    try:
+        nx = max(0.0, min(1.0, float(parts[3])))
+        ny = max(0.0, min(1.0, float(parts[4])))
+    except ValueError:
+        return None
+    return mode, key, round(nx, 4), round(ny, 4)
+
+
+def parse_reset_skill_hud_command(msg: str) -> tuple[str, dict[str, list[float]]] | None:
+    for mode in ("2", "4"):
+        prefix = f"reset_skill,{mode},"
+        if msg.startswith(prefix):
+            raw = msg[len(prefix):]
+            try:
+                data = json.loads(raw)
+            except json.JSONDecodeError:
+                return None
+            if not isinstance(data, dict):
+                return None
+            cleaned: dict[str, list[float]] = {}
+            for k, v in data.items():
+                if isinstance(k, str) and isinstance(v, list) and len(v) == 2:
+                    cleaned[k] = [
+                        round(max(0.0, min(1.0, float(v[0]))), 4),
+                        round(max(0.0, min(1.0, float(v[1]))), 4),
+                    ]
+            return mode, cleaned
+    return None
+
+
 def setup_phone_adb_reverse(port: int, waydroid_serial: str) -> list[str]:
     """Attach `adb reverse` on any non-Waydroid USB phone device if present."""
     adb = find_adb()
@@ -839,6 +921,8 @@ class PhoneTouchServer:
         }
         if "phone_hud" in self.profile:
             payload["phone_hud"] = self.profile["phone_hud"]
+        if "skill_huds" in self.profile:
+            payload["skill_huds"] = self.profile["skill_huds"]
         cfg = json.dumps(payload)
         return PHONE_HTML_TEMPLATE.replace("__CONFIG_JSON__", cfg).encode("utf-8")
 
@@ -946,6 +1030,18 @@ class PhoneTouchServer:
                     if reset_cmd is not None:
                         section, reset_hud = reset_cmd
                         self.profile[section] = reset_hud
+                        save_profile(self.profile, self.config_path)
+                        continue
+                    save_skill_cmd = parse_save_skill_hud_command(text)
+                    if save_skill_cmd is not None:
+                        mode, key, nx, ny = save_skill_cmd
+                        self.profile.setdefault("skill_huds", {}).setdefault(mode, {})[key] = [nx, ny]
+                        save_profile(self.profile, self.config_path)
+                        continue
+                    reset_skill_cmd = parse_reset_skill_hud_command(text)
+                    if reset_skill_cmd is not None:
+                        mode, reset_hud = reset_skill_cmd
+                        self.profile.setdefault("skill_huds", {})[mode] = reset_hud
                         save_profile(self.profile, self.config_path)
         except Exception as exc:
             logger.debug("Phone WS closed: %s", exc)

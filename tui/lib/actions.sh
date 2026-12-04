@@ -213,6 +213,18 @@ perf_kill() {
     ui_pause
 }
 
+act_stop_all() {
+    ui_confirm "Stop mapper, MLBB, dan Waydroid session?" || return 0
+    mapper_stop
+    status_refresh
+    if [[ -n ${ADB_DEV:-} ]]; then
+        adb_run shell am force-stop "$MLDE_MLBB_PKG" >/dev/null 2>&1 || true
+    fi
+    waydroid session stop >/dev/null 2>&1 || true
+    ui_ok "mapper, MLBB, dan Waydroid dihentikan"
+    ui_pause
+}
+
 perf_battery() {
     adb_ensure || {
         ui_err "adb not connected"
@@ -240,6 +252,7 @@ act_system() {
             ui_row adb "ADB connect" "connect to ${WD_IP}:5555"
             ui_row adbdisc "ADB disconnect" "drop the current adb link"
             ui_row restart "Restart Waydroid" "session stop + start"
+            ui_row stopall "Stop all" "stop mapper + MLBB + Waydroid"
             ui_row logcat "MLBB logcat" "tail android logs"
             ui_row logs "Waydroid logs" "journal for the container service"
             ui_row open "Open data folder" "layouts, exports, cache"
@@ -255,6 +268,7 @@ act_system() {
             adb) sys_adb ;;
             adbdisc) sys_adb_disconnect ;;
             restart) sys_restart ;;
+            stopall) act_stop_all ;;
             logcat) sys_logcat ;;
             logs) sys_logs ;;
             open) open_terminal "mlde · data" bash -lc "ls -R '$MLDE_ROOT/data'; exec bash" ;;

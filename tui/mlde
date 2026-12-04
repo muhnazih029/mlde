@@ -62,6 +62,7 @@ main_menu() {
             ui_row profiles "Profiles" "phone/tablet display + mapper config"
             ui_row system "System" "reset size, restart waydroid, adb, logs"
             ui_row doctor "Doctor" "check dependencies and services"
+            ui_row stopall "Stop all" "stop mapper + MLBB + Waydroid session"
             ui_row quit "Quit" ""
         } | ui_menu "mlde" "'$SELF' _preview {1}") || true
         MLDE_QQUIT=0
@@ -75,6 +76,7 @@ main_menu() {
             profiles) prof_menu ;;
             system) act_system ;;
             doctor) run_doctor ;;
+            stopall) act_stop_all ;;
             "" | quit)
                 ui_clear
                 exit 0

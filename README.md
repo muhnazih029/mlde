@@ -68,17 +68,18 @@ TUI berjalan di terminal yang sedang dipakai (butuh `fzf` + `jq`, tanpa Python/N
 | **Play** | pilih profil → start Waydroid → `waydroid app launch` MLBB → set `wm size` → float Niri → jalankan mapper |
 | **Controller** | Keyboard / Gamepad / Phone (`--phone`, `Sync USB Phone`) / **Restart controller** / **Calibrate** |
 | **Profiles** | kelola profil phone/tablet: label, `wm size`, mode (`all`/`phone`/`mapper`/`tui`), config JSON |
-| **System** | float window, **Reset Waydroid size**, adb connect/disconnect, restart Waydroid, logs |
+| **System** | float window, **Reset Waydroid size**, **Stop all**, adb, restart Waydroid, logs |
 | **Doctor** | cek dependency (`fzf`, `jq`, `waydroid`, `adb`, `mlbb-mapper`, `niri`) |
+| **Stop all** | matikan mapper + force-stop MLBB + `waydroid session stop` |
 
 ### Profil
 
-Dua profil awal:
+Profil bawaan siap pakai untuk **v1.0**:
 
-| Profil | `wm size` | Config |
-|---|---|---|
-| Phone | 1366×614 | `~/.config/waydroid-mlbb-mapper/profile.json` |
-| Tablet | 864×720 | `~/.config/waydroid-mlbb-mapper/tablet.json` |
+| Profil | `wm size` | Config | Status |
+|---|---|---|---|
+| **Phone** | 1366×614 | `~/.config/waydroid-mlbb-mapper/profile.json` | Siap pakai (`2S`/`3S`/`4S` + Shop) |
+| *Tablet* | *864×720* | *`tablet.json`* | *Roadmap v2 (belum masuk default v1.0)* |
 
 Registry-nya ada di `~/.config/waydroid-mlbb-mapper/mlde-profiles.json` (di-seed dari `tui/data/profiles.json`). Bisa tambah profil dari config JSON lain, duplicate, edit ukuran/mode, dan hapus dari registry tanpa menghapus file config.
 
